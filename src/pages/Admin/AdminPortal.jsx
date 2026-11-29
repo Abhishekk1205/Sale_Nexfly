@@ -872,7 +872,7 @@ export default function AdminPortal({ mode = 'main' }) {
         id: `pbro-${item.id}`,
         productId: item.productId || item.id,
         category: sourceType === '3dstudio' ? 'GTA 6 Figures' : (item.category || 'GTA 6 Figures'),
-        badge: item.badge || 'P_BROTHERS PICK',
+        badge: item.badge || '',
         size: item.size || '20cm',
         sizes: Array.isArray(item.sizes) && item.sizes.length > 0 ? item.sizes : ['15cm', '20cm', '24cm'],
         hidden: false

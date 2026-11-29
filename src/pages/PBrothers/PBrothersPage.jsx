@@ -221,14 +221,6 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                 <div key={fig.id} className="card" style={{ background: '#ffffff', borderRadius: '16px', border: '1.5px solid #e2e8f0', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                   <div style={{ position: 'relative' }}>
                     <img src={fig.image || fig.img || '/images/gta6_merchandise_banner_1791059157486.jpg'} alt={fig.name} className="card-img" />
-                    <span className="badge badge-gta" style={{ position: 'absolute', top: '10px', left: '10px' }}>
-                      {fig.badge || 'GTA 6 DROP'}
-                    </span>
-                    {fig.productId && (
-                      <span style={{ position: 'absolute', top: '10px', right: '10px', backgroundColor: 'rgba(10,15,46,0.85)', color: '#00c8ff', fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', fontFamily: 'monospace' }}>
-                        ID: {fig.productId}
-                      </span>
-                    )}
                   </div>
                   <div className="card-body pbrothers-card-body">
                     <div className="pbrothers-card-header">
@@ -299,14 +291,6 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                 <div key={tee.id} className="card" style={{ background: '#ffffff', borderRadius: '16px', border: '1.5px solid #e2e8f0', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                   <div style={{ position: 'relative' }}>
                     <img src={tee.image || tee.img || '/images/gta6_merchandise_banner_1791059157486.jpg'} alt={tee.name} className="card-img" />
-                    <span className="badge badge-hot" style={{ position: 'absolute', top: '10px', left: '10px' }}>
-                      {tee.badge || 'STREETWEAR'}
-                    </span>
-                    {tee.productId && (
-                      <span style={{ position: 'absolute', top: '10px', right: '10px', backgroundColor: 'rgba(10,15,46,0.85)', color: '#00c8ff', fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', fontFamily: 'monospace' }}>
-                        ID: {tee.productId}
-                      </span>
-                    )}
                   </div>
                   <div className="card-body pbrothers-card-body">
                     <div className="pbrothers-card-header">
