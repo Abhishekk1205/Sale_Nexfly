@@ -85,11 +85,12 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
     }
   };
 
-  // Separate products into 3D Figures and Streetwear T-Shirts
-  const gtaFigures = products.filter(
+  // Separate products into 3D Figures and Streetwear T-Shirts (excluding hidden)
+  const visibleProducts = products.filter((p) => !p.hidden);
+  const gtaFigures = visibleProducts.filter(
     (p) => (p.category || '').toLowerCase().includes('figure') || (p.category || '').toLowerCase().includes('gta')
   );
-  const tshirts = products.filter(
+  const tshirts = visibleProducts.filter(
     (p) => (p.category || '').toLowerCase().includes('shirt') || (p.category || '').toLowerCase().includes('apparel')
   );
 

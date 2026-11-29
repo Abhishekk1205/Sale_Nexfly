@@ -35,7 +35,9 @@ import {
   User,
   Image as ImageIcon,
   Edit3,
-  Download
+  Download,
+  Star,
+  FileCode
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import ImageSlider from '../../components/ImageSlider/ImageSlider';
@@ -77,10 +79,84 @@ import {
   deleteHomeProduct,
   getUAVCustomOrders,
   updateUAVCustomOrderStatus,
+  getCustom3DPrintQueries,
+  updateCustom3DPrintStatus,
   getAllUsers,
   isFirebaseOnline,
   sanitizeKey
 } from '../../services/firebase';
+
+const SPEC_TEMPLATES = {
+  '3D Printers': {
+    specsText: [
+      'Build Volume: 220 × 220 × 250 mm',
+      'Max Print Speed: 500 mm/s',
+      'Kinematics: CoreXY / High-Speed Cartesian',
+      'Nozzle Temp: Up to 300°C Hardened Steel',
+      'Bed Leveling: Hands-Free Auto Leveling',
+      'Supported Filaments: PLA, PETG, ABS, TPU, PLA-CF',
+      'Connectivity: Wi-Fi, LAN, USB',
+      'Smart Features: AI Camera & Filament Runout Sensor'
+    ].join('\n'),
+    boxIncludesText: [
+      '1x 3D Printer Main Unit',
+      '1x PEI Magnetic Build Plate',
+      '1x Tool Kit & Nozzle Cleaner',
+      '1x Sample Filament Spool & Power Cable'
+    ].join('\n')
+  },
+  'Drones': {
+    specsText: [
+      'Flight Time: 22–28 mins',
+      'Max Speed: 120 km/h',
+      'Control Range: 5 km (ELRS / Digital)',
+      'Camera / Gimbal: 4K 60fps Stabilized',
+      'Motors & KV: 2207 1950KV Brushless',
+      'Battery: 6S 1500mAh LiPo',
+      'Frame / Wheelbase: 5-inch T700 Carbon Fiber',
+      'Takeoff Weight: 680g'
+    ].join('\n'),
+    boxIncludesText: [
+      '1x Pre-Tuned Drone Airframe',
+      '2x Sets of Propellers',
+      '1x LiPo Battery Strap & Hardware Pack'
+    ].join('\n')
+  },
+  'RC Planes': {
+    specsText: [
+      'Wingspan: 1200 mm',
+      'Fuselage Length: 950 mm',
+      'Flight Time: 15–20 mins',
+      'Motor & ESC: 2212 1400KV + 40A Brushless ESC',
+      'Control Channels: 4-Channel (Aileron, Elevator, Rudder, Throttle)',
+      'Airframe Material: High-Density EPO Foam',
+      'Recommended Battery: 3S 2200mAh LiPo',
+      'Radio Range: 1.5 km'
+    ].join('\n'),
+    boxIncludesText: [
+      '1x RC Plane Airframe (PNP / RTF)',
+      '1x Propeller & Spinner Set',
+      '1x Control Horns & Pushrods Kit'
+    ].join('\n')
+  },
+  'RC Cars': {
+    specsText: [
+      'Scale: 1/10 Scale Off-Road',
+      'Top Speed: 65+ km/h',
+      'Drive System: 4WD Shaft-Driven Metal Gears',
+      'Motor & ESC: 3650 3900KV Brushless Waterproof',
+      'Battery & Runtime: 2S/3S LiPo (25 mins)',
+      'Control Range: 150m (2.4GHz Pistol Radio)',
+      'Suspension: Oil-Filled Aluminum Shocks',
+      'Waterproof Rating: IPX4 Splash-Proof'
+    ].join('\n'),
+    boxIncludesText: [
+      '1x 1/10 RC Car Ready-to-Run',
+      '1x 2.4GHz Transmitter Remote',
+      '1x LiPo Battery & USB Balance Charger'
+    ].join('\n')
+  }
+};
 
 const safeSanitizeKey = (key = '') => {
   if (typeof sanitizeKey === 'function') {
@@ -175,6 +251,7 @@ export default function AdminPortal({ mode = 'main' }) {
   const [uavPreBuilt, setUavPreBuilt] = useState([]);
   const [homeProducts, setHomeProducts] = useState([]);
   const [uavCustomOrders, setUavCustomOrders] = useState([]);
+  const [custom3DPrints, setCustom3DPrints] = useState([]);
   const [usersList, setUsersList] = useState([]);
 
   // Sub-tabs & filters
@@ -183,6 +260,8 @@ export default function AdminPortal({ mode = 'main' }) {
   const [homeFilter, setHomeFilter] = useState('all');
   const [homeSearch, setHomeSearch] = useState('');
   const [itemsSubTab, setItemsSubTab] = useState('drone'); // 'drone' | 'robotics'
+  const [droneCategoryFilter, setDroneCategoryFilter] = useState('all'); // 'all' | '3D Printers' | 'Drones' | 'RC Planes' | 'RC Cars' | 'hidden'
+  const [visibilityFilter, setVisibilityFilter] = useState('all'); // 'all' | 'visible' | 'hidden'
   const [threeDSubTab, setThreeDSubTab] = useState('all'); // 'all' | 'Anime Models' | 'Game Characters' | '3D Lithophanes' | '3D Model Person (2D to 3D)' | 'Accessories' | 'Others'
   const [uavSubTab, setUavSubTab] = useState('prebuilt'); // 'prebuilt' | 'custom'
   const [productSearch, setProductSearch] = useState('');
@@ -498,7 +577,10 @@ export default function AdminPortal({ mode = 'main' }) {
       makerWorldUrl: '',
       showInMarquee: true,
       flightTime: '',
-      range: ''
+      range: '',
+      specsText: '',
+      boxIncludesText: '',
+      showOnMain: false
     });
     setShowAddModal(true);
   };
@@ -525,14 +607,16 @@ export default function AdminPortal({ mode = 'main' }) {
         setUavPreBuilt(uavs || []);
         setHomeProducts(homeProds || []);
       } else if (mode === 'orders') {
-        const [ords, customs] = await Promise.all([
+        const [ords, customs, stlQueries] = await Promise.all([
           getAllOrders(),
-          getUAVCustomOrders()
+          getUAVCustomOrders(),
+          getCustom3DPrintQueries()
         ]);
         setOrders(ords || []);
         setUavCustomOrders(customs || []);
+        setCustom3DPrints(stlQueries || []);
       } else {
-        const [ords, prints, parts, kits, uavs, customs, usrs, homeProds] = await Promise.all([
+        const [ords, prints, parts, kits, uavs, customs, usrs, homeProds, stlQueries] = await Promise.all([
           getAllOrders(),
           get3DStudioItems(),
           getDroneAccessories(),
@@ -540,7 +624,8 @@ export default function AdminPortal({ mode = 'main' }) {
           getUAVPreBuilt(),
           getUAVCustomOrders(),
           getAllUsers(),
-          getHomeProducts()
+          getHomeProducts(),
+          getCustom3DPrintQueries()
         ]);
         setOrders(ords || []);
         setThreeDItems(prints || []);
@@ -550,6 +635,7 @@ export default function AdminPortal({ mode = 'main' }) {
         setUavCustomOrders(customs || []);
         setUsersList(usrs || []);
         setHomeProducts(homeProds || []);
+        setCustom3DPrints(stlQueries || []);
       }
     } catch (err) {
       console.error('Error loading admin portal data:', err);
@@ -873,6 +959,50 @@ export default function AdminPortal({ mode = 'main' }) {
     }
   };
 
+  // ── HIDE / SHOW PRODUCT TOGGLE ACROSS ALL SECTIONS ───────────
+  const handleToggleHideProduct = async (item, type) => {
+    const updatedItem = { ...item, hidden: !item.hidden };
+    setActionLoading(true);
+    try {
+      if (type === '3dstudio') {
+        await save3DStudioItem(updatedItem);
+        setThreeDItems((prev) => prev.map((i) => (i.id === item.id ? updatedItem : i)));
+      } else if (type === 'drone') {
+        await saveDroneAccessory(updatedItem);
+        setDroneParts((prev) => prev.map((i) => (i.id === item.id ? updatedItem : i)));
+      } else if (type === 'robotics') {
+        await saveRoboticsKit(updatedItem);
+        setRoboticsKits((prev) => prev.map((i) => (i.id === item.id ? updatedItem : i)));
+      } else if (type === 'uav') {
+        await saveUAVPreBuilt(updatedItem);
+        setUavPreBuilt((prev) => prev.map((i) => (i.id === item.id ? updatedItem : i)));
+      } else if (type === 'home') {
+        await saveHomeProduct(updatedItem);
+        setHomeProducts((prev) => prev.map((i) => (i.id === item.id ? updatedItem : i)));
+      }
+      showToast(updatedItem.hidden ? `🙈 "${item.name}" is now HIDDEN from store.` : `👁️ "${item.name}" is now VISIBLE in store.`);
+    } catch (err) {
+      showToast(`❌ Error: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // ── UAV: TOGGLE SHOW ON MAIN SCREEN ─────────────────────────
+  const handleToggleUAVMainScreen = async (item) => {
+    const updatedItem = { ...item, showOnMain: !item.showOnMain };
+    setActionLoading(true);
+    try {
+      await saveUAVPreBuilt(updatedItem);
+      setUavPreBuilt((prev) => prev.map((i) => (i.id === item.id ? updatedItem : i)));
+      showToast(updatedItem.showOnMain ? `⭐ "${item.name}" is now pinned to UAV Main Screen!` : `Removed "${item.name}" from UAV Main Screen.`);
+    } catch (err) {
+      showToast(`❌ Error: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   // ── ADD NEW PRODUCT SUBMISSION ────────────────────────────────
   const handleAddNewSubmit = async (e) => {
     e.preventDefault();
@@ -928,13 +1058,27 @@ export default function AdminPortal({ mode = 'main' }) {
       } else if (modalType === 'drone') {
         const docId = customProductId ? safeSanitizeKey(customProductId).toLowerCase() : `part-${Date.now()}`;
         const pId = customProductId || docId;
+        const parsedSpecs = (newItemForm.specsText || '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .map((l) => {
+            const idx = l.indexOf(':');
+            return idx === -1 ? { label: 'Feature', val: l } : { label: l.slice(0, idx).trim(), val: l.slice(idx + 1).trim() };
+          });
+        const parsedBox = (newItemForm.boxIncludesText || '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
         const created = await saveDroneAccessory({
           ...cleanedPayload,
           id: docId,
-          productId: pId
+          productId: pId,
+          specs: parsedSpecs.length > 0 ? parsedSpecs : undefined,
+          boxIncludes: parsedBox.length > 0 ? parsedBox : undefined
         });
         setDroneParts((prev) => [created, ...prev]);
-        showToast(`🎉 Added "${created.name}" (ID: ${pId}) to Drone Accessories catalog with ${finalImages.length} photos!`);
+        showToast(`🎉 Added "${created.name}" (ID: ${pId}) to Products catalog with ${finalImages.length} photos!`);
       } else if (modalType === 'robotics') {
         const docId = customProductId ? safeSanitizeKey(customProductId).toLowerCase() : `kit-${Date.now()}`;
         const pId = customProductId || docId;
@@ -1454,15 +1598,15 @@ export default function AdminPortal({ mode = 'main' }) {
             </button>
           )}
 
-          {mode === 'orders' && (
+          {(mode === 'orders' || mode === 'main') && (
             <button
               type="button"
               className={`admin-nav-item ${activeTab === 'uav_custom' ? 'active' : ''}`}
               onClick={() => setActiveTab('uav_custom')}
             >
-              <Compass size={18} />
-              <span>Custom Drone Quotes</span>
-              <span className="admin-count-pill">{uavCustomOrders.length}</span>
+              <FileCode size={18} />
+              <span>STL &amp; Custom Quotes</span>
+              <span className="admin-count-pill">{uavCustomOrders.length + custom3DPrints.length}</span>
             </button>
           )}
 
@@ -2159,32 +2303,68 @@ export default function AdminPortal({ mode = 'main' }) {
                   </div>
                 </div>
 
-                {/* Drone Parts Sub-Tab */}
+                {/* Drone Parts & 3D Printers Sub-Tab */}
                 {itemsSubTab === 'drone' && (
-                  <div className="admin-items-grid">
-                    {droneParts
-                      .filter((item) => {
-                        if (!productSearch.trim()) return true;
-                        const q = productSearch.toLowerCase();
-                        return (
-                          (item.productId || '').toLowerCase().includes(q) ||
-                          (item.id || '').toLowerCase().includes(q) ||
-                          (item.name || '').toLowerCase().includes(q) ||
-                          (item.category || '').toLowerCase().includes(q) ||
-                          (item.brand || '').toLowerCase().includes(q)
-                        );
-                      })
-                      .map((item) => (
-                      <div key={item.id} className="admin-prod-card">
-                        <div style={{ position: 'relative', marginBottom: '0.75rem' }}>
-                          <ImageSlider
-                            images={item.images || [item.image]}
-                            alt={item.name}
-                            aspectRatio="16/9"
-                            compact={true}
-                            showThumbnails={false}
-                          />
-                        </div>
+                  <>
+                    {/* Category & Visibility Filter Bar */}
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                      {['all', '3D Printers', 'Drones', 'RC Planes', 'RC Cars', 'Motors & Parts', 'hidden'].map((catFilter) => (
+                        <button
+                          key={catFilter}
+                          type="button"
+                          onClick={() => setDroneCategoryFilter(catFilter)}
+                          style={{
+                            padding: '0.35rem 0.75rem',
+                            borderRadius: '999px',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            border: droneCategoryFilter === catFilter ? '1px solid var(--neon)' : '1px solid rgba(255,255,255,0.12)',
+                            background: droneCategoryFilter === catFilter ? 'rgba(0, 200, 255, 0.16)' : 'rgba(255,255,255,0.04)',
+                            color: droneCategoryFilter === catFilter ? 'var(--neon)' : '#94a3b8',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {catFilter === 'all' ? 'All Items' : catFilter === 'hidden' ? `Hidden (${droneParts.filter((d) => d.hidden).length})` : catFilter}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="admin-items-grid">
+                      {droneParts
+                        .filter((item) => {
+                          const c = (item.category || '').toLowerCase();
+                          if (droneCategoryFilter === 'hidden' && !item.hidden) return false;
+                          if (droneCategoryFilter === '3D Printers' && !c.includes('printer')) return false;
+                          if (droneCategoryFilter === 'Drones' && (!c.includes('drone') || c.includes('part'))) return false;
+                          if (droneCategoryFilter === 'RC Planes' && !c.includes('plane')) return false;
+                          if (droneCategoryFilter === 'RC Cars' && !c.includes('car')) return false;
+                          if (droneCategoryFilter === 'Motors & Parts' && (c.includes('printer') || (c.includes('drone') && !c.includes('part')) || c.includes('plane') || c.includes('car'))) return false;
+                          if (!productSearch.trim()) return true;
+                          const q = productSearch.toLowerCase();
+                          return (
+                            (item.productId || '').toLowerCase().includes(q) ||
+                            (item.id || '').toLowerCase().includes(q) ||
+                            (item.name || '').toLowerCase().includes(q) ||
+                            (item.category || '').toLowerCase().includes(q) ||
+                            (item.brand || '').toLowerCase().includes(q)
+                          );
+                        })
+                        .map((item) => (
+                        <div key={item.id} className="admin-prod-card" style={{ opacity: item.hidden ? 0.72 : 1, borderColor: item.hidden ? 'rgba(245, 158, 11, 0.45)' : undefined }}>
+                          <div style={{ position: 'relative', marginBottom: '0.75rem' }}>
+                            <ImageSlider
+                              images={item.images || [item.image]}
+                              alt={item.name}
+                              aspectRatio="16/9"
+                              compact={true}
+                              showThumbnails={false}
+                            />
+                            {item.hidden && (
+                              <span style={{ position: 'absolute', top: '8px', left: '8px', zIndex: 5, background: '#f59e0b', color: '#000', fontSize: '0.68rem', fontWeight: 900, padding: '2px 8px', borderRadius: '4px' }}>
+                                🙈 HIDDEN FROM STORE
+                              </span>
+                            )}
+                          </div>
 
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '4px' }}>
                           <span style={{ fontSize: '0.7rem', color: 'var(--neon)', fontWeight: 700, textTransform: 'uppercase' }}>
@@ -2285,7 +2465,26 @@ export default function AdminPortal({ mode = 'main' }) {
                             onClick={() => handleSaveDronePartInline(item)}
                             disabled={actionLoading}
                           >
-                            <Save size={13} style={{ marginRight: '4px' }} /> Save Price/Stock
+                            <Save size={13} style={{ marginRight: '4px' }} /> Save
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{
+                              padding: '0.45rem 0.65rem',
+                              borderColor: item.hidden ? '#10b981' : '#f59e0b',
+                              color: item.hidden ? '#10b981' : '#f59e0b',
+                              fontSize: '0.75rem',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px'
+                            }}
+                            onClick={() => handleToggleHideProduct(item, 'drone')}
+                            disabled={actionLoading}
+                            title={item.hidden ? 'Show in customer store' : 'Hide from customer store'}
+                          >
+                            {item.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                            {item.hidden ? 'Show' : 'Hide'}
                           </button>
                           <button
                             type="button"
@@ -2299,7 +2498,8 @@ export default function AdminPortal({ mode = 'main' }) {
                         </div>
                       </div>
                     ))}
-                  </div>
+                    </div>
+                  </>
                 )}
 
                 {/* Robotics Kits Sub-Tab */}
@@ -2428,7 +2628,26 @@ export default function AdminPortal({ mode = 'main' }) {
                             onClick={() => handleSaveRoboticsKitInline(item)}
                             disabled={actionLoading}
                           >
-                            <Save size={13} style={{ marginRight: '4px' }} /> Save Price/Stock
+                            <Save size={13} style={{ marginRight: '4px' }} /> Save
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{
+                              padding: '0.45rem 0.65rem',
+                              borderColor: item.hidden ? '#10b981' : '#f59e0b',
+                              color: item.hidden ? '#10b981' : '#f59e0b',
+                              fontSize: '0.75rem',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px'
+                            }}
+                            onClick={() => handleToggleHideProduct(item, 'robotics')}
+                            disabled={actionLoading}
+                            title={item.hidden ? 'Show in customer store' : 'Hide from customer store'}
+                          >
+                            {item.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                            {item.hidden ? 'Show' : 'Hide'}
                           </button>
                           <button
                             type="button"
@@ -2725,7 +2944,26 @@ export default function AdminPortal({ mode = 'main' }) {
                             onClick={() => handleSave3DItemInline(item)}
                             disabled={actionLoading}
                           >
-                            <Save size={13} style={{ marginRight: '4px' }} /> Save Changes
+                            <Save size={13} style={{ marginRight: '4px' }} /> Save
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{
+                              padding: '0.45rem 0.65rem',
+                              borderColor: item.hidden ? '#10b981' : '#f59e0b',
+                              color: item.hidden ? '#10b981' : '#f59e0b',
+                              fontSize: '0.75rem',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px'
+                            }}
+                            onClick={() => handleToggleHideProduct(item, '3dstudio')}
+                            disabled={actionLoading}
+                            title={item.hidden ? 'Show in 3D Studio' : 'Hide from 3D Studio'}
+                          >
+                            {item.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                            {item.hidden ? 'Show' : 'Hide'}
                           </button>
                           <button
                             type="button"
@@ -2946,6 +3184,32 @@ export default function AdminPortal({ mode = 'main' }) {
                           </div>
                         </div>
 
+                        {/* UAV Main Screen Toggle */}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleUAVMainScreen(item)}
+                          disabled={actionLoading}
+                          style={{
+                            width: '100%',
+                            padding: '0.42rem 0.65rem',
+                            borderRadius: '7px',
+                            border: item.showOnMain ? '1.5px solid #00c8ff' : '1px solid rgba(255,255,255,0.18)',
+                            background: item.showOnMain ? 'rgba(0, 200, 255, 0.16)' : 'rgba(255,255,255,0.04)',
+                            color: item.showOnMain ? '#00c8ff' : '#cbd5e1',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '5px',
+                            marginBottom: '0.5rem'
+                          }}
+                        >
+                          <Star size={13} fill={item.showOnMain ? '#00c8ff' : 'none'} />
+                          {item.showOnMain ? 'Pinned to UAV Main Screen ✓' : 'Show on UAV Main Screen'}
+                        </button>
+
                         <div className="admin-card-actions-row">
                           <button
                             type="button"
@@ -2954,7 +3218,26 @@ export default function AdminPortal({ mode = 'main' }) {
                             onClick={() => handleSaveUAVPreBuiltInline(item)}
                             disabled={actionLoading}
                           >
-                            <Save size={13} style={{ marginRight: '4px' }} /> Save Price & Stock
+                            <Save size={13} style={{ marginRight: '4px' }} /> Save
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{
+                              padding: '0.45rem 0.65rem',
+                              borderColor: item.hidden ? '#10b981' : '#f59e0b',
+                              color: item.hidden ? '#10b981' : '#f59e0b',
+                              fontSize: '0.75rem',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px'
+                            }}
+                            onClick={() => handleToggleHideProduct(item, 'uav')}
+                            disabled={actionLoading}
+                            title={item.hidden ? 'Show in UAV page' : 'Hide from UAV page'}
+                          >
+                            {item.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                            {item.hidden ? 'Show' : 'Hide'}
                           </button>
                           <button
                             type="button"
@@ -3316,7 +3599,26 @@ export default function AdminPortal({ mode = 'main' }) {
                                   onClick={() => handleSaveHomeProductInline(item)}
                                   disabled={actionLoading}
                                 >
-                                  <Save size={13} style={{ marginRight: '4px' }} /> Save Price/Stock
+                                  <Save size={13} style={{ marginRight: '4px' }} /> Save
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline"
+                                  style={{
+                                    padding: '0.45rem 0.65rem',
+                                    borderColor: item.hidden ? '#10b981' : '#f59e0b',
+                                    color: item.hidden ? '#10b981' : '#f59e0b',
+                                    fontSize: '0.75rem',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '3px'
+                                  }}
+                                  onClick={() => handleToggleHideProduct(item, 'home')}
+                                  disabled={actionLoading}
+                                  title={item.hidden ? 'Show on Home Page' : 'Hide from Home Page'}
+                                >
+                                  {item.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                                  {item.hidden ? 'Show' : 'Hide'}
                                 </button>
                                 <button
                                   type="button"
@@ -3339,16 +3641,16 @@ export default function AdminPortal({ mode = 'main' }) {
               </div>
             )}
 
-            {/* ── TAB 5b: CUSTOM UAV QUOTES (FOR ORDERS ADMIN) ───────── */}
-            {activeTab === 'uav_custom' && mode === 'orders' && (
+            {/* ── TAB 5b: CUSTOM UAV QUOTES & CUSTOM 3D PRINT (.STL) QUERIES ── */}
+            {activeTab === 'uav_custom' && (mode === 'orders' || mode === 'main') && (
               <div className="admin-panel-card fade-in">
                 <div className="admin-card-header-bar">
                   <div>
                     <h2 style={{ fontFamily: 'var(--font-head)', fontSize: '1.4rem', color: '#fff', margin: 0 }}>
-                      Custom UAV Builds & Quotation Requests
+                      Custom 3D Print (.STL) &amp; Custom UAV Quotes
                     </h2>
                     <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
-                      Customer quotation requests, custom payload specs, and direct client contact details for dispatch review.
+                      Customer .STL file uploads for call consultation, custom payload specs, and direct client contact details.
                     </p>
                   </div>
                   <button
@@ -3359,6 +3661,91 @@ export default function AdminPortal({ mode = 'main' }) {
                     <RefreshCw size={15} /> Refresh Quotes
                   </button>
                 </div>
+
+                {/* Custom 3D Print (.STL) Queries Section */}
+                {custom3DPrints.length > 0 && (
+                  <div style={{ marginBottom: '2rem' }}>
+                    <h3 style={{ fontSize: '1rem', color: '#00c8ff', fontWeight: 800, marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <FileCode size={17} /> Custom 3D Print (.STL) Call Queries ({custom3DPrints.length})
+                    </h3>
+                    <div className="admin-orders-list">
+                      {custom3DPrints.map((q) => (
+                        <div key={q.id} className="admin-order-box" style={{ borderColor: 'rgba(0, 200, 255, 0.35)' }}>
+                          <div className="admin-order-header">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                              <span className="admin-order-id-badge" style={{ background: 'rgba(0,200,255,0.18)', color: '#00c8ff' }}>#{q.id}</span>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#cbd5e1' }}>
+                                {q.orderDate} • {q.orderTime}
+                              </span>
+                            </div>
+                            <select
+                              className="admin-status-dropdown"
+                              value={q.status || 'Pending Call'}
+                              onChange={async (e) => {
+                                await updateCustom3DPrintStatus(q.id, e.target.value);
+                                setCustom3DPrints((prev) => prev.map((x) => (x.id === q.id ? { ...x, status: e.target.value } : x)));
+                                showToast(`STL Query status updated to "${e.target.value}"`);
+                              }}
+                            >
+                              <option value="Pending Call">📞 Pending Call</option>
+                              <option value="Quoted on Call">💬 Quoted on Call</option>
+                              <option value="Printing">🖨️ Printing</option>
+                              <option value="Dispatched">🚚 Dispatched</option>
+                              <option value="Completed">🟢 Completed</option>
+                            </select>
+                          </div>
+
+                          <div className="admin-order-grid-details">
+                            <div>
+                              <div className="admin-order-section-lbl">Client Contact (Call Discussion)</div>
+                              <div style={{ color: '#fff', fontWeight: 700 }}>{q.customerName}</div>
+                              <a href={`tel:${q.customerPhone}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.85rem', color: '#10b981', fontWeight: 800, textDecoration: 'none', marginTop: '2px' }}>
+                                <Phone size={13} /> {q.customerPhone} (Tap to Call)
+                              </a>
+                              {q.customerEmail && <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{q.customerEmail}</div>}
+                            </div>
+                            <div>
+                              <div className="admin-order-section-lbl">.STL Model &amp; Print Specs</div>
+                              <div style={{ fontSize: '0.82rem', color: '#e2e8f0' }}>
+                                <strong>Material:</strong> {q.material} • <strong>Infill:</strong> {q.infill} • <strong>Color:</strong> {q.color}
+                              </div>
+                              {q.notes && (
+                                <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '4px' }}>
+                                  <strong>Notes:</strong> {q.notes}
+                                </div>
+                              )}
+                              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                                {q.stlFileData ? (
+                                  <a
+                                    href={q.stlFileData}
+                                    download={q.stlFileName || 'model.stl'}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: '#10b981', color: '#fff', fontSize: '0.76rem', fontWeight: 800, textDecoration: 'none' }}
+                                  >
+                                    <Download size={13} /> Download {q.stlFileName || '.STL'} ({q.stlFileSize})
+                                  </a>
+                                ) : q.stlFileName ? (
+                                  <span style={{ fontSize: '0.76rem', color: '#fbbf24', fontWeight: 700 }}>
+                                    📎 File: {q.stlFileName} ({q.stlFileSize}) — Request on Call
+                                  </span>
+                                ) : null}
+                                {q.stlLink && (
+                                  <a
+                                    href={q.stlLink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '6px', background: 'rgba(0,200,255,0.18)', border: '1px solid #00c8ff', color: '#00c8ff', fontSize: '0.76rem', fontWeight: 800, textDecoration: 'none' }}
+                                  >
+                                    <ExternalLink size={13} /> Open STL Link
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   {uavCustomOrders.length === 0 ? (
@@ -3705,21 +4092,63 @@ export default function AdminPortal({ mode = 'main' }) {
                 </div>
               )}
 
-              {/* Drone Category for Drone Parts */}
+              {/* Drone / Printer / RC Category for Products */}
               {modalType === 'drone' && (
                 <div>
                   <label className="form-field-label" style={{ color: '#cbd5e1' }}>Category *</label>
                   <select
                     className="profile-input"
                     value={newItemForm.category}
-                    onChange={(e) => setNewItemForm({ ...newItemForm, category: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const tpl = SPEC_TEMPLATES[val];
+                      setNewItemForm((prev) => ({
+                        ...prev,
+                        category: val,
+                        specsText: tpl ? tpl.specsText : prev.specsText,
+                        boxIncludesText: tpl ? tpl.boxIncludesText : prev.boxIncludesText
+                      }));
+                    }}
                   >
+                    <option value="3D Printers">3D Printers (Creality / Bambu Lab)</option>
+                    <option value="Drones">Drones &amp; Quadcopters</option>
+                    <option value="RC Planes">RC Planes</option>
+                    <option value="RC Cars">RC Cars</option>
                     <option value="Motors">Motors</option>
                     <option value="Electronics">Electronics (ESC/FC/DJI O3)</option>
                     <option value="Frames">Frames</option>
-                    <option value="3D Parts">3D Printed Parts</option>
+                    <option value="Propellers">Propellers</option>
+                    <option value="Batteries">Batteries &amp; Power</option>
+                    <option value="3D Parts">3D Printed Accessories</option>
                     <option value="Agricultural Parts">Agricultural Parts</option>
+                    <option value="Others">Others</option>
                   </select>
+                </div>
+              )}
+
+              {/* Specs & Box Contents in Add Modal for Drone/Printer/RC */}
+              {modalType === 'drone' && SPEC_TEMPLATES[newItemForm.category] && (
+                <div style={{ background: 'rgba(0,200,255,0.06)', border: '1px solid rgba(0,200,255,0.2)', padding: '0.75rem', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--neon)', marginBottom: '0.5rem' }}>
+                    ⚙️ {newItemForm.category} Technical Specifications (Auto-Template Loaded)
+                  </div>
+                  <textarea
+                    rows={4}
+                    className="profile-input"
+                    style={{ fontFamily: 'monospace', fontSize: '0.78rem', marginBottom: '0.5rem' }}
+                    value={newItemForm.specsText || ''}
+                    onChange={(e) => setNewItemForm((prev) => ({ ...prev, specsText: e.target.value }))}
+                    placeholder="Label: Value (one per line)"
+                  />
+                  <label className="form-field-label" style={{ color: '#cbd5e1', fontSize: '0.74rem' }}>What&apos;s In The Box (one item per line)</label>
+                  <textarea
+                    rows={3}
+                    className="profile-input"
+                    style={{ fontSize: '0.78rem' }}
+                    value={newItemForm.boxIncludesText || ''}
+                    onChange={(e) => setNewItemForm((prev) => ({ ...prev, boxIncludesText: e.target.value }))}
+                    placeholder="1x Main Unit"
+                  />
                 </div>
               )}
 
@@ -4187,6 +4616,25 @@ export default function AdminPortal({ mode = 'main' }) {
                       <option value="Accessories">Accessories</option>
                       <option value="Others">Others</option>
                     </select>
+                  ) : editingProductTarget.type === 'drone' ? (
+                    <select
+                      className="admin-input-field"
+                      value={editProductForm.category}
+                      onChange={(e) => setEditProductForm((prev) => ({ ...prev, category: e.target.value }))}
+                    >
+                      <option value="3D Printers">3D Printers</option>
+                      <option value="Drones">Drones</option>
+                      <option value="RC Planes">RC Planes</option>
+                      <option value="RC Cars">RC Cars</option>
+                      <option value="Motors">Motors</option>
+                      <option value="Electronics">Electronics</option>
+                      <option value="Frames">Frames</option>
+                      <option value="Propellers">Propellers</option>
+                      <option value="Batteries">Batteries</option>
+                      <option value="3D Parts">3D Printed Parts</option>
+                      <option value="Agricultural Parts">Agricultural Parts</option>
+                      <option value="Others">Others</option>
+                    </select>
                   ) : (
                     <input
                       type="text"
@@ -4403,8 +4851,26 @@ export default function AdminPortal({ mode = 'main' }) {
               {/* Dynamic Specs & Box Contents for Drone Parts, 3D Printers & Robotics Kits */}
               {(editingProductTarget.type === 'drone' || editingProductTarget.type === 'robotics') && (
                 <div style={{ background: 'rgba(0,200,255,0.06)', border: '1px solid rgba(0,200,255,0.2)', padding: '0.85rem', borderRadius: '8px', marginBottom: '0.9rem' }}>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--neon)', marginBottom: '0.65rem' }}>
-                    ⚙️ Technical Specifications & Box Contents
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.65rem' }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--neon)' }}>
+                      ⚙️ Technical Specifications & Box Contents
+                    </span>
+                    {SPEC_TEMPLATES[editProductForm.category] && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const tpl = SPEC_TEMPLATES[editProductForm.category];
+                          setEditProductForm((prev) => ({
+                            ...prev,
+                            specsText: tpl.specsText,
+                            boxIncludesText: tpl.boxIncludesText
+                          }));
+                        }}
+                        style={{ padding: '3px 9px', borderRadius: '6px', border: '1px solid var(--neon)', background: 'rgba(0,200,255,0.12)', color: 'var(--neon)', fontSize: '0.72rem', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        ✨ Load {editProductForm.category} Spec Template
+                      </button>
+                    )}
                   </div>
                   <div className="admin-input-group" style={{ marginBottom: '0.75rem' }}>
                     <label style={{ fontSize: '0.75rem' }}>Technical Specifications (Format: &quot;Label: Value&quot; — one per line)</label>

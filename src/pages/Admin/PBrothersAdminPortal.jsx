@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Eye,
+  EyeOff,
   Radio,
   Flame,
   Search,
@@ -874,6 +875,32 @@ export default function PBrothersAdminPortal() {
                       </div>
 
                       <div style={{ display: 'flex', gap: '0.4rem' }}>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const updated = { ...prod, hidden: !prod.hidden };
+                            await savePBrothersProduct(updated);
+                            setProducts((prev) => prev.map((p) => (p.id === prod.id ? updated : p)));
+                            showToast(updated.hidden ? `🙈 "${prod.name}" hidden from P_Brothers page` : `👁️ "${prod.name}" is now visible`);
+                          }}
+                          style={{
+                            padding: '0.45rem 0.65rem',
+                            borderRadius: '6px',
+                            backgroundColor: prod.hidden ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                            border: `1px solid ${prod.hidden ? '#10b981' : '#f59e0b'}`,
+                            color: prod.hidden ? '#10b981' : '#f59e0b',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            fontSize: '0.74rem',
+                            fontWeight: 700
+                          }}
+                          title={prod.hidden ? 'Show in P_Brothers store' : 'Hide from P_Brothers store'}
+                        >
+                          {prod.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                          {prod.hidden ? 'Show' : 'Hide'}
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleOpenProductModal(prod)}

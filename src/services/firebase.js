@@ -2617,6 +2617,68 @@ export async function updateUAVCustomOrderStatus(orderId, status) {
   return true;
 }
 
+// ── Root Collection 6b: "Custom3DPrints" (.STL Upload & Call Queries) ──
+export async function getCustom3DPrintQueries() {
+  const localKey = 'navidron_custom_3dprint_queries';
+  const cached = localStorage.getItem(localKey);
+  let fallback = [];
+  if (cached) {
+    try { fallback = JSON.parse(cached); } catch (e) {}
+  }
+
+  const cloudList = await readFirestoreCollection('Custom3DPrints');
+  if (Array.isArray(cloudList) && cloudList.length > 0) {
+    cloudList.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    localStorage.setItem(localKey, JSON.stringify(cloudList));
+    return cloudList;
+  }
+
+  return fallback;
+}
+
+export async function submitCustom3DPrintQuery(queryData) {
+  const id = queryData.id || `STL-3D-${Math.floor(10000 + Math.random() * 90000)}`;
+  const now = new Date();
+  const orderDate = now.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+  const orderTime = now.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true
+  });
+
+  const cleanQuery = {
+    ...queryData,
+    id,
+    requestType: 'Custom 3D Print (.STL)',
+    orderDate,
+    orderTime,
+    orderDateTime: `${orderDate} at ${orderTime}`,
+    orderTimestamp: now.getTime(),
+    createdAt: now.toISOString(),
+    status: queryData.status || 'Pending Call'
+  };
+
+  await writeFirestoreDoc('Custom3DPrints', id, cleanQuery);
+
+  const existing = await getCustom3DPrintQueries();
+  const updated = [cleanQuery, ...existing.filter((q) => q.id !== id)];
+  localStorage.setItem('navidron_custom_3dprint_queries', JSON.stringify(updated));
+  return cleanQuery;
+}
+
+export async function updateCustom3DPrintStatus(queryId, status) {
+  await writeFirestoreDoc('Custom3DPrints', queryId, { status, updatedAt: new Date().toISOString() });
+  const existing = await getCustom3DPrintQueries();
+  const updated = existing.map((q) => (q.id === queryId ? { ...q, status } : q));
+  localStorage.setItem('navidron_custom_3dprint_queries', JSON.stringify(updated));
+  return true;
+}
+
 // ── Root Collection: "users" (Admin User Management) ───────────
 export async function getAllUsers() {
   const usersList = await readFirestoreCollection('users');

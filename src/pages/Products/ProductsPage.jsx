@@ -16,7 +16,10 @@ import {
   ChevronRight,
   Boxes,
   Zap,
-  Disc
+  Disc,
+  Plane,
+  Car,
+  Compass
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { getDroneAccessories, getRoboticsKits } from '../../services/firebase';
@@ -25,6 +28,9 @@ import ImageSlider from '../../components/ImageSlider/ImageSlider';
 const DRONE_CATEGORIES = [
   { id: 'all', label: 'All Products', icon: Boxes },
   { id: '3D Printers', label: '3D Printers (Creality & Bambu)', icon: Printer },
+  { id: 'Drones', label: 'Drones & Quadcopters', icon: Compass },
+  { id: 'RC Planes', label: 'RC Planes', icon: Plane },
+  { id: 'RC Cars', label: 'RC Cars', icon: Car },
   { id: 'Motors', label: 'Motors', icon: Zap },
   { id: 'Electronics', label: 'Electronics & Flight Controllers', icon: Cpu },
   { id: 'Frames', label: 'Frames & Carbon Fiber', icon: Wrench },
@@ -69,7 +75,7 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
         const combined = [
           ...droneParts.map((p) => ({ ...p, isKit: false, type: 'drone' })),
           ...kits.map((k) => ({ ...k, isKit: true, type: 'robotics', category: k.kitType || 'Robotics Kits' }))
-        ];
+        ].filter((item) => !item.hidden);
         setProducts(combined);
       } catch (e) {
         console.error('Error fetching live products catalog:', e);
@@ -127,6 +133,9 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
           const cat = (p.category || '').toLowerCase();
           const target = c.id.toLowerCase();
           if (c.id === '3D Printers') return cat.includes('printer') || cat.includes('creality') || cat.includes('bambu');
+          if (c.id === 'Drones') return cat.includes('drone') && !cat.includes('part');
+          if (c.id === 'RC Planes') return cat.includes('plane') || cat.includes('aircraft');
+          if (c.id === 'RC Cars') return cat.includes('car') || cat.includes('rover');
           if (c.id === 'Robotics Kits') return p.isKit === true || cat.includes('robot');
           if (c.id === 'Motors') return cat.includes('motor');
           if (c.id === 'Electronics') return cat.includes('elect') || cat.includes('stack') || cat.includes('flight') || cat.includes('esc');
@@ -148,6 +157,12 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
         const cat = (p.category || '').toLowerCase();
         if (activeCategory === '3D Printers') {
           if (!cat.includes('printer') && !cat.includes('creality') && !cat.includes('bambu')) return false;
+        } else if (activeCategory === 'Drones') {
+          if (!cat.includes('drone') || cat.includes('part')) return false;
+        } else if (activeCategory === 'RC Planes') {
+          if (!cat.includes('plane') && !cat.includes('aircraft')) return false;
+        } else if (activeCategory === 'RC Cars') {
+          if (!cat.includes('car') && !cat.includes('rover')) return false;
         } else if (activeCategory === 'Robotics Kits') {
           if (!p.isKit && !cat.includes('robot')) return false;
         } else if (activeCategory === 'Motors') {
@@ -164,7 +179,7 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
           if (!cat.includes('3d') || cat.includes('printer')) return false;
         } else if (activeCategory === 'Others') {
           // If not one of the majors
-          const isMajor = cat.includes('printer') || cat.includes('motor') || cat.includes('elect') || cat.includes('frame') || cat.includes('robot') || cat.includes('prop') || cat.includes('batt') || cat.includes('3d');
+          const isMajor = cat.includes('printer') || (cat.includes('drone') && !cat.includes('part')) || cat.includes('plane') || cat.includes('car') || cat.includes('motor') || cat.includes('elect') || cat.includes('frame') || cat.includes('robot') || cat.includes('prop') || cat.includes('batt') || cat.includes('3d');
           if (isMajor) return false;
         } else {
           if (!cat.includes(activeCategory.toLowerCase())) return false;
@@ -283,7 +298,17 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
                   padding: '3px 8px'
                 }}
               >
-                {p.isKit ? 'ROBOTICS KIT' : ((p.category || '').toLowerCase().includes('printer') ? '3D PRINTER' : 'DRONE PART')}
+                {p.isKit
+                  ? 'ROBOTICS KIT'
+                  : (p.category || '').toLowerCase().includes('printer')
+                    ? '3D PRINTER'
+                    : (p.category || '').toLowerCase().includes('plane')
+                      ? 'RC PLANE'
+                      : (p.category || '').toLowerCase().includes('car')
+                        ? 'RC CAR'
+                        : ((p.category || '').toLowerCase().includes('drone') && !(p.category || '').toLowerCase().includes('part'))
+                          ? 'DRONE'
+                          : 'DRONE PART'}
               </span>
             )}
           </div>

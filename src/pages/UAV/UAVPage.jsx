@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import ImageSlider from '../../components/ImageSlider/ImageSlider';
+import { getUAVPreBuilt } from '../../services/firebase';
 
 export default function UAVPage({ onOpenQuote, onAddToCart }) {
   const [searchParams] = useSearchParams();
@@ -25,12 +26,32 @@ export default function UAVPage({ onOpenQuote, onAddToCart }) {
   const initialTab = searchParams.get('tab') || 'fpv';
   const [activeTab, setActiveTab] = useState(initialTab);
   const [searchTerm, setSearchTerm] = useState('');
+  const [liveUavs, setLiveUavs] = useState([]);
 
   useEffect(() => {
     const tab = searchParams.get('tab');
     if (tab) setActiveTab(tab);
     document.title = "UAV Drones — FPV, Agricultural, RC Planes | NaviDron";
   }, [searchParams]);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchLiveUavs = async () => {
+      try {
+        const data = await getUAVPreBuilt();
+        if (mounted && Array.isArray(data)) {
+          setLiveUavs(data.filter((u) => !u.hidden));
+        }
+      } catch (e) {
+        console.warn('Error fetching live UAVs:', e);
+      }
+    };
+    fetchLiveUavs();
+    return () => { mounted = false; };
+  }, []);
+
+  const mainScreenUavs = liveUavs.filter((u) => u.showOnMain === true);
+  const remainingLiveUavs = liveUavs.filter((u) => !u.showOnMain);
 
   const selectedCategory = uavCategories.find(c => c.id === activeTab) || uavCategories[0];
 
@@ -109,6 +130,146 @@ export default function UAVPage({ onOpenQuote, onAddToCart }) {
       {/* Selected Category Feature & Spec Breakdown */}
       <section id="models" style={{ background: '#ffffff', padding: '3.5rem 2rem 5rem' }}>
         <div className="section-inner">
+          {/* MAIN SCREEN FEATURED UAVs (Selected by Admin via "Show on Main Screen") */}
+          {mainScreenUavs.length > 0 && (
+            <div style={{ marginBottom: '4rem' }}>
+              <div style={{ textAlign: 'center', marginBottom: '2.25rem' }}>
+                <div className="section-tag" style={{ background: 'rgba(0,200,255,.12)', color: '#0284c7', borderColor: 'rgba(0,200,255,.35)' }}>
+                  ⭐ Featured UAV Showcase
+                </div>
+                <h2 className="section-title">
+                  Main Screen <span>Flagship UAVs</span>
+                </h2>
+                <p style={{ color: '#64748b', fontSize: '0.95rem', maxWidth: '650px', margin: '0.4rem auto 0' }}>
+                  Hand-picked flagship drones & RC aircraft highlighted by our engineering team.
+                </p>
+              </div>
+
+              <div className="grid-3">
+                {mainScreenUavs.map((uav) => {
+                  const imgs = Array.isArray(uav.images) && uav.images.length > 0 ? uav.images : [uav.image || '/images/fpv_racing_drone.jpg'];
+                  const numPrice = typeof uav.price === 'number' ? uav.price : (parseInt(String(uav.price || 0).replace(/[^0-9]/g, ''), 10) || 14999);
+                  const isOut = typeof uav.quantity === 'number' ? uav.quantity <= 0 : false;
+                  return (
+                    <div
+                      key={uav.id}
+                      className="card"
+                      onClick={() => navigate(`/uav/${uav.id}`)}
+                      style={{ background: '#ffffff', borderRadius: '16px', border: '2px solid #00c8ff', boxShadow: '0 10px 30px rgba(0,200,255,0.12)', overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer' }}
+                    >
+                      <div style={{ position: 'relative' }}>
+                        <ImageSlider images={imgs} alt={uav.name} aspectRatio="4/3" showThumbnails={false} compact={true} />
+                        <span className="badge badge-new" style={{ position: 'absolute', top: '10px', left: '10px', zIndex: 4 }}>
+                          ⭐ FEATURED BUILD
+                        </span>
+                      </div>
+                      <div className="card-body" style={{ padding: '1.1rem', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0284c7', textTransform: 'uppercase' }}>{uav.type || 'UAV System'}</span>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 700, fontFamily: 'monospace', color: '#0369a1', backgroundColor: '#e0f2fe', padding: '1px 6px', borderRadius: '4px' }}>
+                            ID: {uav.productId || uav.id}
+                          </span>
+                        </div>
+                        <h4 className="card-title" style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0a0f2e', margin: '0 0 0.4rem' }}>{uav.name}</h4>
+                        <p style={{ fontSize: '0.82rem', color: '#64748b', lineHeight: 1.45, marginBottom: '0.75rem', flex: 1 }}>{uav.desc}</p>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '0.65rem', borderTop: '1px solid #f1f5f9' }}>
+                          <div className="card-price" style={{ color: '#0a0f2e', fontSize: '1.25rem', fontWeight: 900, margin: 0 }}>
+                            ₹{numPrice.toLocaleString('en-IN')}
+                          </div>
+                          {!isOut ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (onAddToCart) {
+                                  onAddToCart({ id: uav.id, productId: uav.productId || uav.id, name: uav.name, category: uav.type || 'UAV', price: numPrice, quantity: 1, image: imgs[0] });
+                                }
+                              }}
+                              style={{ padding: '0.45rem 0.85rem', borderRadius: '8px', border: 'none', backgroundColor: '#0a0f2e', color: '#fff', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                            >
+                              <ShoppingCart size={13} /> Add to Cart
+                            </button>
+                          ) : (
+                            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#dc2626' }}>Out of Stock</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* REMAINING LIVE UAVs (Not pinned to Main Screen) */}
+          {remainingLiveUavs.length > 0 && (
+            <div style={{ marginBottom: '4rem' }}>
+              <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+                <div className="section-tag">🛸 All UAVs & Custom Fleet</div>
+                <h3 className="section-title">
+                  Remaining <span>UAV & RC Builds</span>
+                </h3>
+              </div>
+              <div className="grid-3">
+                {remainingLiveUavs
+                  .filter((u) => {
+                    if (!searchTerm.trim()) return true;
+                    const q = searchTerm.toLowerCase();
+                    return (u.name || '').toLowerCase().includes(q) || (u.desc || '').toLowerCase().includes(q) || (u.productId || u.id || '').toLowerCase().includes(q);
+                  })
+                  .map((uav) => {
+                    const imgs = Array.isArray(uav.images) && uav.images.length > 0 ? uav.images : [uav.image || '/images/fpv_racing_drone.jpg'];
+                    const numPrice = typeof uav.price === 'number' ? uav.price : (parseInt(String(uav.price || 0).replace(/[^0-9]/g, ''), 10) || 14999);
+                    const isOut = typeof uav.quantity === 'number' ? uav.quantity <= 0 : false;
+                    return (
+                      <div
+                        key={uav.id}
+                        className="card"
+                        onClick={() => navigate(`/uav/${uav.id}`)}
+                        style={{ background: '#ffffff', borderRadius: '16px', border: '1.5px solid #e2e8f0', boxShadow: '0 8px 24px rgba(10,15,46,0.06)', overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer' }}
+                      >
+                        <div style={{ position: 'relative' }}>
+                          <ImageSlider images={imgs} alt={uav.name} aspectRatio="4/3" showThumbnails={false} compact={true} />
+                          <span className="badge badge-new" style={{ position: 'absolute', top: '10px', left: '10px', zIndex: 4 }}>
+                            {isOut ? 'OUT OF STOCK' : (uav.type || 'UAV')}
+                          </span>
+                        </div>
+                        <div className="card-body" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#00c8ff', textTransform: 'uppercase' }}>{uav.type || 'UAV'}</span>
+                            <span style={{ fontSize: '0.68rem', fontWeight: 700, fontFamily: 'monospace', color: '#0369a1', backgroundColor: '#e0f2fe', padding: '1px 6px', borderRadius: '4px' }}>
+                              ID: {uav.productId || uav.id}
+                            </span>
+                          </div>
+                          <h4 className="card-title" style={{ fontSize: '1rem', fontWeight: 800, color: '#0a0f2e', margin: '0 0 0.4rem' }}>{uav.name}</h4>
+                          <p style={{ fontSize: '0.8rem', color: '#64748b', lineHeight: 1.4, marginBottom: '0.75rem', flex: 1 }}>{uav.desc}</p>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '0.65rem', borderTop: '1px solid #f1f5f9' }}>
+                            <div className="card-price" style={{ color: '#0a0f2e', fontSize: '1.2rem', fontWeight: 900, margin: 0 }}>
+                              ₹{numPrice.toLocaleString('en-IN')}
+                            </div>
+                            {!isOut && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (onAddToCart) {
+                                    onAddToCart({ id: uav.id, productId: uav.productId || uav.id, name: uav.name, category: uav.type || 'UAV', price: numPrice, quantity: 1, image: imgs[0] });
+                                  }
+                                }}
+                                style={{ padding: '0.45rem 0.75rem', borderRadius: '7px', border: 'none', backgroundColor: '#0a0f2e', color: '#fff', fontWeight: 700, fontSize: '0.76rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                              >
+                                <ShoppingCart size={13} /> Add
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
           <div className="drone-panel" style={{ marginBottom: '4.5rem' }}>
             <div className="drone-showcase-img">
               <img src={selectedCategory.image} alt={selectedCategory.title} />

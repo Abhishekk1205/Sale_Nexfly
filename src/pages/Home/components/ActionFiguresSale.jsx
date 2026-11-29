@@ -18,7 +18,7 @@ export default function ActionFiguresSale({ onOpenQuote, onAddToCart }) {
       try {
         const data = await getHomeProducts();
         if (mounted && Array.isArray(data)) {
-          setProducts(data);
+          setProducts(data.filter((item) => !item.hidden));
         }
       } catch (err) {
         console.warn('Error loading home products:', err);

@@ -22,10 +22,13 @@ import {
   Package,
   Gamepad2,
   Heart,
-  Film
+  Film,
+  Upload,
+  PhoneCall,
+  FileCode
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { get3DStudioItems } from '../../services/firebase';
+import { get3DStudioItems, submitCustom3DPrintQuery } from '../../services/firebase';
 import ImageSlider from '../../components/ImageSlider/ImageSlider';
 
 const CATEGORIES = [
@@ -92,6 +95,84 @@ export default function PrintsPage({ onOpenQuote, onAddToCart }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Custom 3D Print Service (.STL Upload & Call Discussion) State
+  const [customStlForm, setCustomStlForm] = useState({
+    customerName: '',
+    customerPhone: '',
+    customerEmail: '',
+    stlFileName: '',
+    stlFileSize: '',
+    stlFileData: '',
+    stlLink: '',
+    material: 'PLA+ (Precision Standard)',
+    infill: '25% Standard Strength',
+    color: 'Black / White / Custom',
+    notes: ''
+  });
+  const [stlSubmitting, setStlSubmitting] = useState(false);
+  const [stlSuccess, setStlSuccess] = useState(null);
+
+  const handleStlFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const sizeKB = Math.round(file.size / 1024);
+    const sizeText = sizeKB >= 1024 ? `${(sizeKB / 1024).toFixed(2)} MB` : `${sizeKB} KB`;
+    if (file.size <= 400 * 1024) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setCustomStlForm((prev) => ({
+          ...prev,
+          stlFileName: file.name,
+          stlFileSize: sizeText,
+          stlFileData: String(reader.result || '')
+        }));
+      };
+      reader.readAsDataURL(file);
+    } else {
+      setCustomStlForm((prev) => ({
+        ...prev,
+        stlFileName: file.name,
+        stlFileSize: sizeText,
+        stlFileData: ''
+      }));
+    }
+  };
+
+  const handleCustomStlSubmit = async (e) => {
+    e.preventDefault();
+    if (!customStlForm.customerName.trim() || !customStlForm.customerPhone.trim()) return;
+    if (!customStlForm.stlFileName && !customStlForm.stlLink.trim()) {
+      alert('Please attach an .STL/.3MF/.OBJ file or paste a Google Drive / MakerWorld link to your 3D model.');
+      return;
+    }
+    setStlSubmitting(true);
+    try {
+      const created = await submitCustom3DPrintQuery(customStlForm);
+      setStlSuccess(created);
+      try {
+        confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+      } catch (_) {}
+      setCustomStlForm({
+        customerName: '',
+        customerPhone: '',
+        customerEmail: '',
+        stlFileName: '',
+        stlFileSize: '',
+        stlFileData: '',
+        stlLink: '',
+        material: 'PLA+ (Precision Standard)',
+        infill: '25% Standard Strength',
+        color: 'Black / White / Custom',
+        notes: ''
+      });
+    } catch (err) {
+      console.error('Error submitting custom 3D print query:', err);
+      alert('Failed to submit query. Please try again.');
+    } finally {
+      setStlSubmitting(false);
+    }
+  };
+
   useEffect(() => {
     const cat = searchParams.get('category') || searchParams.get('filter');
     if (cat) {
@@ -110,7 +191,7 @@ export default function PrintsPage({ onOpenQuote, onAddToCart }) {
       setLoading(true);
       try {
         const data = await get3DStudioItems();
-        setItems(data);
+        setItems(Array.isArray(data) ? data.filter((it) => !it.hidden) : []);
       } catch (e) {
         console.error('Error fetching 3D Studio catalog:', e);
       } finally {
@@ -662,6 +743,34 @@ export default function PrintsPage({ onOpenQuote, onAddToCart }) {
               </div>
             </div>
 
+            {/* Custom 3D Print (.STL) Shortcut Card */}
+            <a
+              href="#custom-3d-print"
+              style={{
+                display: 'block',
+                textDecoration: 'none',
+                background: 'linear-gradient(135deg, #0a0f2e 0%, #172554 100%)',
+                borderRadius: '10px',
+                padding: '1rem 1.15rem',
+                color: '#ffffff',
+                border: '1.5px solid rgba(0, 200, 255, 0.35)',
+                boxShadow: '0 4px 12px rgba(10,15,46,0.12)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#00c8ff', fontSize: '0.76rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '0.3rem' }}>
+                <Upload size={14} /> Custom 3D Print
+              </div>
+              <div style={{ fontSize: '0.92rem', fontWeight: 800, marginBottom: '0.25rem' }}>
+                Upload Your .STL File
+              </div>
+              <div style={{ fontSize: '0.76rem', color: '#cbd5e1', lineHeight: 1.4, marginBottom: '0.6rem' }}>
+                Send us your 3D model &amp; we&apos;ll call you to discuss pricing &amp; printing!
+              </div>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', fontWeight: 800, color: '#00c8ff' }}>
+                Start Custom Print Query <ArrowRight size={13} />
+              </span>
+            </a>
+
             {/* Filter Section: Availability & Stock */}
             <div style={{ background: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0', padding: '1rem 1.15rem', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
               <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.5px' }}>
@@ -908,6 +1017,238 @@ export default function PrintsPage({ onOpenQuote, onAddToCart }) {
           </main>
 
         </div>
+
+        {/* ════════ CUSTOM 3D PRINT SERVICE (.STL UPLOAD & CALL DISCUSSION) ════════ */}
+        <section
+          id="custom-3d-print"
+          style={{
+            marginTop: '3rem',
+            background: 'linear-gradient(135deg, #0a0f2e 0%, #151c48 100%)',
+            borderRadius: '18px',
+            padding: '2.5rem 2rem',
+            color: '#ffffff',
+            border: '1.5px solid rgba(0, 200, 255, 0.3)',
+            boxShadow: '0 20px 50px rgba(10, 15, 46, 0.18)'
+          }}
+        >
+          <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '2rem' }}>
+              <div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(0, 200, 255, 0.15)', border: '1px solid rgba(0, 200, 255, 0.4)', color: '#00c8ff', padding: '4px 12px', borderRadius: '999px', fontSize: '0.76rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '0.6rem' }}>
+                  <FileCode size={14} /> Custom 3D Print Service
+                </div>
+                <h2 style={{ fontFamily: 'var(--font-head)', fontSize: 'clamp(1.5rem, 3vw, 2.2rem)', fontWeight: 900, margin: '0 0 0.4rem', color: '#ffffff' }}>
+                  Have Your Own <span style={{ color: '#00c8ff' }}>.STL File?</span> We&apos;ll Print It!
+                </h2>
+                <p style={{ color: '#cbd5e1', fontSize: '0.92rem', maxWidth: '640px', margin: 0, lineHeight: 1.55 }}>
+                  Upload your `.STL` / `.3MF` / `.OBJ` file or share a model link below. Our engineering team will inspect your geometry, calculate exact filament &amp; print time, and <strong>discuss pricing &amp; finish with you on call</strong> before printing!
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', padding: '0.65rem 1rem', borderRadius: '12px' }}>
+                <PhoneCall size={20} color="#10b981" />
+                <div>
+                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Call Consultation</div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#10b981' }}>Direct Print Review</div>
+                </div>
+              </div>
+            </div>
+
+            {stlSuccess ? (
+              <div style={{ background: 'rgba(16, 185, 129, 0.12)', border: '1.5px solid #10b981', borderRadius: '14px', padding: '2rem', textAlign: 'center' }}>
+                <Check size={40} color="#10b981" style={{ margin: '0 auto 0.75rem' }} />
+                <h3 style={{ margin: '0 0 0.4rem', color: '#ffffff', fontSize: '1.25rem' }}>
+                  Custom 3D Print Query Received! (Ref: #{stlSuccess.id})
+                </h3>
+                <p style={{ color: '#cbd5e1', fontSize: '0.9rem', maxWidth: '560px', margin: '0 auto 1.25rem' }}>
+                  Thank you, <strong>{stlSuccess.customerName}</strong>! We have received your model ({stlSuccess.stlFileName || 'STL Link'}). Our team will call you on <strong>{stlSuccess.customerPhone}</strong> shortly to finalize dimensions, material, and pricing.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setStlSuccess(null)}
+                  style={{ padding: '0.6rem 1.4rem', borderRadius: '8px', border: 'none', backgroundColor: '#00c8ff', color: '#0a0f2e', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Submit Another .STL File
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleCustomStlSubmit} style={{ display: 'grid', gap: '1.15rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                      Your Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Rahul Sharma"
+                      value={customStlForm.customerName}
+                      onChange={(e) => setCustomStlForm((prev) => ({ ...prev, customerName: e.target.value }))}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '0.88rem', outline: 'none' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                      Phone / WhatsApp Number (For Call Discussion) *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="+91 98765 43210"
+                      value={customStlForm.customerPhone}
+                      onChange={(e) => setCustomStlForm((prev) => ({ ...prev, customerPhone: e.target.value }))}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '0.88rem', outline: 'none' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                      Email Address (Optional)
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="you@example.com"
+                      value={customStlForm.customerEmail}
+                      onChange={(e) => setCustomStlForm((prev) => ({ ...prev, customerEmail: e.target.value }))}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '0.88rem', outline: 'none' }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#00c8ff', marginBottom: '0.35rem' }}>
+                      Upload .STL / .3MF / .OBJ File
+                    </label>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.6rem',
+                        padding: '0.75rem 1rem',
+                        borderRadius: '10px',
+                        border: '1.5px dashed rgba(0, 200, 255, 0.5)',
+                        background: 'rgba(0, 200, 255, 0.06)',
+                        color: '#e2e8f0',
+                        fontSize: '0.84rem',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <Upload size={17} color="#00c8ff" />
+                      <span>
+                        {customStlForm.stlFileName
+                          ? `✓ ${customStlForm.stlFileName} (${customStlForm.stlFileSize})`
+                          : 'Choose .STL / .3MF / .OBJ File'}
+                      </span>
+                      <input
+                        type="file"
+                        accept=".stl,.obj,.3mf,.step,.stp"
+                        onChange={handleStlFileChange}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                      Or Paste STL / Google Drive / MakerWorld Link
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://drive.google.com/... or https://makerworld.com/..."
+                      value={customStlForm.stlLink}
+                      onChange={(e) => setCustomStlForm((prev) => ({ ...prev, stlLink: e.target.value }))}
+                      style={{ width: '100%', padding: '0.75rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '0.88rem', outline: 'none' }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                      Preferred Material
+                    </label>
+                    <select
+                      value={customStlForm.material}
+                      onChange={(e) => setCustomStlForm((prev) => ({ ...prev, material: e.target.value }))}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: '#0f172a', color: '#fff', fontSize: '0.86rem' }}
+                    >
+                      <option value="PLA+ (Precision Standard)">PLA+ (Precision Standard)</option>
+                      <option value="PETG (Tough & Weatherproof)">PETG (Tough &amp; Weatherproof)</option>
+                      <option value="ABS / ASA (Heat Resistant)">ABS / ASA (Heat Resistant)</option>
+                      <option value="TPU 95A (Flexible Rubber)">TPU 95A (Flexible Rubber)</option>
+                      <option value="Carbon-Fiber PLA-CF / PA-CF">Carbon-Fiber PLA-CF / PA-CF</option>
+                      <option value="SLA Resin (Ultra-Fine Miniatures)">SLA Resin (Ultra-Fine Miniatures)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                      Infill / Strength
+                    </label>
+                    <select
+                      value={customStlForm.infill}
+                      onChange={(e) => setCustomStlForm((prev) => ({ ...prev, infill: e.target.value }))}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: '#0f172a', color: '#fff', fontSize: '0.86rem' }}
+                    >
+                      <option value="25% Standard Strength">25% Standard Strength</option>
+                      <option value="50% High Durability">50% High Durability</option>
+                      <option value="100% Solid Mechanical">100% Solid Mechanical</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                      Color &amp; Finish Preference
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Matte Black, White, Dual Color"
+                      value={customStlForm.color}
+                      onChange={(e) => setCustomStlForm((prev) => ({ ...prev, color: e.target.value }))}
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '0.86rem', outline: 'none' }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                    Print Requirements / Dimensions / Call Timing Notes
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="Mention required dimensions (mm/cm), quantity, or preferred time for us to call you..."
+                    value={customStlForm.notes}
+                    onChange={(e) => setCustomStlForm((prev) => ({ ...prev, notes: e.target.value }))}
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '0.86rem', resize: 'vertical', outline: 'none' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="submit"
+                    disabled={stlSubmitting}
+                    style={{
+                      padding: '0.85rem 1.8rem',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #00c8ff, #0077ff)',
+                      color: '#0a0f2e',
+                      fontWeight: 900,
+                      fontSize: '0.92rem',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      boxShadow: '0 8px 24px rgba(0, 200, 255, 0.35)'
+                    }}
+                  >
+                    <PhoneCall size={17} />
+                    {stlSubmitting ? 'Submitting .STL Query...' : 'Submit .STL & Request Call Discussion'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );
