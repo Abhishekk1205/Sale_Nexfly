@@ -610,26 +610,64 @@ export async function getUserOrders(uidOrUser = 'guest_user') {
   const cleanId = typeof uidOrUser === 'object' ? getEffectiveUserId(uidOrUser) : sanitizeKey(uidOrUser || 'guest_user');
   const localKey = getStorageKey('orders', cleanId);
 
+  let userOrders = null;
+
+  // Always check Firestore first so Admin status updates (Dispatched/Delivered) & BlueDart tracking reflect immediately
+  if (db) {
+    try {
+      const [docSnap, globalOrders] = await Promise.all([
+        withTimeout(getDoc(doc(db, 'users', cleanId)), 3000),
+        readFirestoreCollection('Order')
+      ]);
+
+      const globalMap = new Map();
+      const userGlobalOrders = [];
+      if (Array.isArray(globalOrders)) {
+        globalOrders.forEach((go) => {
+          if (go?.id) globalMap.set(go.id, go);
+          const goUid = sanitizeKey(go?.customer?.uid || go?.customerUid || '');
+          if (goUid && goUid === cleanId) {
+            userGlobalOrders.push(go);
+          }
+        });
+      }
+
+      if (docSnap && docSnap.exists()) {
+        const data = docSnap.data();
+        const list = data['Order History'] || data.orderHistory || data.orders;
+        if (Array.isArray(list) && list.length > 0) {
+          // Merge latest status/tracking from global Order docs into user's order history
+          const merged = list.map((ord) => {
+            const live = globalMap.get(ord.id);
+            return live ? { ...ord, ...live } : ord;
+          });
+          // Also include any global orders for this user not yet in user's Order History array
+          const existingIds = new Set(merged.map((m) => m.id));
+          userGlobalOrders.forEach((ugo) => {
+            if (!existingIds.has(ugo.id)) merged.push(ugo);
+          });
+          merged.sort((a, b) => (b.orderTimestamp || 0) - (a.orderTimestamp || 0));
+          userOrders = merged;
+        }
+      }
+
+      if (!userOrders && userGlobalOrders.length > 0) {
+        userGlobalOrders.sort((a, b) => (b.orderTimestamp || 0) - (a.orderTimestamp || 0));
+        userOrders = userGlobalOrders;
+      }
+
+      if (userOrders && userOrders.length > 0) {
+        localStorage.setItem(localKey, JSON.stringify(userOrders));
+        return userOrders;
+      }
+    } catch (e) {}
+  }
+
   const cached = localStorage.getItem(localKey);
   if (cached) {
     try {
       const parsed = JSON.parse(cached);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    } catch (e) {}
-  }
-
-  // If no cache, check Firestore inside user doc field
-  if (db) {
-    try {
-      const docSnap = await withTimeout(getDoc(doc(db, 'users', cleanId)), 2500);
-      if (docSnap && docSnap.exists()) {
-        const data = docSnap.data();
-        const list = data['Order History'] || data.orderHistory || data.orders;
-        if (Array.isArray(list) && list.length > 0) {
-          localStorage.setItem(localKey, JSON.stringify(list));
-          return list;
-        }
-      }
     } catch (e) {}
   }
 
@@ -927,10 +965,24 @@ export async function createGlobalOrder(orderData) {
 }
 
 export async function updateOrderStatus(orderId, newStatus) {
-  await writeFirestoreDoc('Order', orderId, { status: newStatus, updatedAt: new Date().toISOString() });
+  const statusMeta = {
+    Succeeded: { statusLabel: 'Payment Confirmed & In Queue', statusDesc: 'Order confirmed and queued for assembly.' },
+    'In Assembly': { statusLabel: 'In Production / Assembly', statusDesc: 'Your order is currently being 3D printed / assembled.' },
+    Dispatched: { statusLabel: 'Dispatched via BlueDart Express', statusDesc: 'Shipped via BlueDart Express. Check tracking link below.' },
+    Delivered: { statusLabel: 'Delivered Successfully', statusDesc: 'Order delivered to your destination address.' },
+    Cancelled: { statusLabel: 'Order Cancelled', statusDesc: 'Order cancelled and refund initiated.' }
+  }[newStatus] || { statusLabel: newStatus, statusDesc: `Order status updated to ${newStatus}.` };
+
+  const statusPayload = {
+    status: newStatus,
+    ...statusMeta,
+    updatedAt: new Date().toISOString()
+  };
+
+  await writeFirestoreDoc('Order', orderId, statusPayload);
 
   const existingGlobal = await getAllOrders();
-  const updatedGlobal = existingGlobal.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
+  const updatedGlobal = existingGlobal.map((o) => (o.id === orderId ? { ...o, ...statusPayload } : o));
   localStorage.setItem('navidron_global_orders', JSON.stringify(updatedGlobal));
 
   // Also update user's own orders if customer UID is attached
@@ -939,7 +991,7 @@ export async function updateOrderStatus(orderId, newStatus) {
   if (customerUid) {
     try {
       const userOrders = await getUserOrders(customerUid);
-      const updatedUserOrders = userOrders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
+      const updatedUserOrders = userOrders.map((o) => (o.id === orderId ? { ...o, ...statusPayload } : o));
       await saveUserOrders(customerUid, updatedUserOrders);
     } catch (e) {}
   }

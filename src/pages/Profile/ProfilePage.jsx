@@ -20,7 +20,9 @@ import {
   ArrowLeft,
   Check,
   AlertCircle,
-  ShoppingCart
+  ShoppingCart,
+  Truck,
+  ExternalLink
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -279,7 +281,11 @@ export default function ProfilePage({
 
   // Filtered orders
   const filteredOrders = orders.filter((ord) => {
-    if (orderFilter !== 'all' && ord.status !== orderFilter) return false;
+    if (orderFilter === 'Succeeded') {
+      if (ord.status !== 'Succeeded' && ord.status !== 'In Assembly' && ord.status !== 'Dispatched') return false;
+    } else if (orderFilter !== 'all' && ord.status !== orderFilter) {
+      return false;
+    }
     if (orderSearch.trim()) {
       const q = orderSearch.toLowerCase();
       const matchId = ord.id.toLowerCase().includes(q);
@@ -712,7 +718,10 @@ export default function ProfilePage({
                   {filteredOrders.map((ord) => {
                     const isDelivered = ord.status === 'Delivered';
                     const isCancelled = ord.status === 'Cancelled';
-                    const isSucceeded = ord.status === 'Succeeded';
+                    const isDispatched = ord.status === 'Dispatched';
+                    const isInAssembly = ord.status === 'In Assembly';
+                    const isSucceeded = ord.status === 'Succeeded' || (!isDelivered && !isCancelled && !isDispatched && !isInAssembly);
+                    const blueDartLink = ord.trackingUrl || ord.blueDartUrl || '';
 
                     return (
                       <div
@@ -746,9 +755,19 @@ export default function ProfilePage({
                                 <CheckCircle size={15} /> Delivered
                               </span>
                             )}
+                            {isDispatched && (
+                              <span className="status-badge-pill badge-cyan" style={{ background: '#dbeafe', color: '#1d4ed8', borderColor: '#93c5fd' }}>
+                                <Truck size={15} /> Dispatched (BlueDart)
+                              </span>
+                            )}
+                            {isInAssembly && (
+                              <span className="status-badge-pill badge-cyan" style={{ background: '#fef3c7', color: '#b45309', borderColor: '#fcd34d' }}>
+                                <Clock size={15} /> In Assembly
+                              </span>
+                            )}
                             {isSucceeded && (
                               <span className="status-badge-pill badge-cyan">
-                                <Clock size={15} /> Succeeded / In Dispatch
+                                <Clock size={15} /> Order Confirmed
                               </span>
                             )}
                             {isCancelled && (
@@ -776,15 +795,67 @@ export default function ProfilePage({
                           </div>
                         )}
 
-                        {/* Order Status Message for Active / Delivered Orders */}
-                        {!isCancelled && ord.statusDesc && (
-                          <div className="order-status-desc-banner">
-                            <span className="desc-dot"></span>
-                            <span>{ord.statusDesc}</span>
-                            {ord.trackingNumber && (
-                              <span className="tracking-inline-code">
-                                Tracking: {ord.trackingNumber}
-                              </span>
+                        {/* Order Status Message & BlueDart Tracking for Active / Delivered Orders */}
+                        {!isCancelled && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                            {ord.statusDesc && (
+                              <div className="order-status-desc-banner" style={{ marginBottom: 0 }}>
+                                <span className="desc-dot"></span>
+                                <span>{ord.statusDesc}</span>
+                              </div>
+                            )}
+
+                            {/* BlueDart Express Tracking Strip */}
+                            {(ord.trackingNumber || blueDartLink) && (
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  flexWrap: 'wrap',
+                                  gap: '0.6rem',
+                                  padding: '0.6rem 0.9rem',
+                                  borderRadius: '10px',
+                                  background: 'linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%)',
+                                  border: '1.5px solid #93c5fd'
+                                }}
+                              >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', color: '#1e3a8a', fontWeight: 700 }}>
+                                  <Truck size={16} color="#2563eb" />
+                                  <span>BlueDart Shipping</span>
+                                  {ord.trackingNumber && (
+                                    <span style={{ fontFamily: 'monospace', background: '#ffffff', border: '1px solid #bfdbfe', padding: '2px 7px', borderRadius: '5px', color: '#1d4ed8', fontWeight: 800 }}>
+                                      AWB / ID: {ord.trackingNumber}
+                                    </span>
+                                  )}
+                                </div>
+                                {blueDartLink ? (
+                                  <a
+                                    href={blueDartLink.startsWith('http') ? blueDartLink : `https://www.bluedart.com/tracking`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '5px',
+                                      padding: '0.4rem 0.85rem',
+                                      borderRadius: '7px',
+                                      background: '#2563eb',
+                                      color: '#ffffff',
+                                      fontSize: '0.78rem',
+                                      fontWeight: 800,
+                                      textDecoration: 'none',
+                                      boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)'
+                                    }}
+                                  >
+                                    Track on BlueDart <ExternalLink size={13} />
+                                  </a>
+                                ) : (
+                                  <span style={{ fontSize: '0.74rem', color: '#475569', fontWeight: 600 }}>
+                                    Tracking link will appear once dispatched
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </div>
                         )}

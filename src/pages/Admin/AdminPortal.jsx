@@ -37,7 +37,10 @@ import {
   Edit3,
   Download,
   Star,
-  FileCode
+  FileCode,
+  Truck,
+  MessageCircle,
+  Home
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import ImageSlider from '../../components/ImageSlider/ImageSlider';
@@ -77,6 +80,7 @@ import {
   getHomeProducts,
   saveHomeProduct,
   deleteHomeProduct,
+  savePBrothersProduct,
   getUAVCustomOrders,
   updateUAVCustomOrderStatus,
   getCustom3DPrintQueries,
@@ -796,6 +800,87 @@ export default function AdminPortal({ mode = 'main' }) {
       setEditingMakerWorldMap((prev) => ({ ...prev, [`${orderId}_${itemIndex}`]: false }));
     } catch (err) {
       showToast(`❌ Error updating MakerWorld link: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // ── BLUEDART TRACKING & WHATSAPP HELPERS ─────────────────────
+  const handleUpdateOrderTracking = async (orderId, trackingUrl, trackingNumber) => {
+    setActionLoading(true);
+    try {
+      const updates = {
+        trackingUrl: (trackingUrl || '').trim(),
+        blueDartUrl: (trackingUrl || '').trim(),
+        trackingNumber: (trackingNumber || '').trim() || `BD-${orderId}`,
+        shippingPartner: 'BlueDart Express Shipping'
+      };
+      await updateOrderData(orderId, updates);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...updates } : o)));
+      showToast(`🚚 BlueDart Tracking saved for Order #${orderId}!`);
+    } catch (err) {
+      showToast(`❌ Error saving BlueDart tracking: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const getWhatsAppOrderUrl = (ord) => {
+    let rawPhone = ord.customer?.phone || '';
+    if (!rawPhone && typeof ord.deliveryAddress === 'string') {
+      const m = ord.deliveryAddress.match(/(\+?\d[\d\s-]{8,14}\d)/);
+      if (m) rawPhone = m[1];
+    }
+    let digits = String(rawPhone).replace(/[^0-9]/g, '');
+    if (digits.length === 10) digits = `91${digits}`;
+    if (!digits) return null;
+    const recipient = ord.customer?.name || 'Customer';
+    const orderRef = ord.customOrderId || ord.id;
+    const trackInfo = ord.trackingUrl ? ` BlueDart Tracking: ${ord.trackingUrl}` : (ord.trackingNumber ? ` Tracking ID: ${ord.trackingNumber}` : '');
+    const msg = `Hello ${recipient}, update on your NaviDron Order #${orderRef} (Status: ${ord.status || 'Confirmed'}).${trackInfo} Thank you for shopping with NaviDron!`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+  };
+
+  // ── PUSH ANY PRODUCT TO HOME SCREEN OR P_BROTHERS TAB ─────────
+  const handlePushToHomeScreen = async (item, sourceType) => {
+    setActionLoading(true);
+    try {
+      const homeItem = {
+        ...item,
+        id: `home-${item.id}`,
+        productId: item.productId || item.id,
+        category: item.category || (sourceType === 'uav' ? (item.type || 'UAV Systems') : sourceType === 'robotics' ? 'Robotics Kits' : 'Featured Products'),
+        badge: item.badge || 'FEATURED',
+        showInMarquee: true,
+        hidden: false
+      };
+      const created = await saveHomeProduct(homeItem);
+      setHomeProducts((prev) => [created, ...prev.filter((i) => i.id !== created.id)]);
+      showToast(`🏠 Added "${item.name}" to Home Screen Store!`);
+    } catch (err) {
+      showToast(`❌ Error adding to Home Screen: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handlePushToPBrothers = async (item, sourceType) => {
+    setActionLoading(true);
+    try {
+      const pbroItem = {
+        ...item,
+        id: `pbro-${item.id}`,
+        productId: item.productId || item.id,
+        category: sourceType === '3dstudio' ? 'GTA 6 Figures' : (item.category || 'GTA 6 Figures'),
+        badge: item.badge || 'P_BROTHERS PICK',
+        size: item.size || '20cm',
+        sizes: Array.isArray(item.sizes) && item.sizes.length > 0 ? item.sizes : ['15cm', '20cm', '24cm'],
+        hidden: false
+      };
+      await savePBrothersProduct(pbroItem);
+      showToast(`🎮 Added "${item.name}" to P_Brothers Tab!`);
+    } catch (err) {
+      showToast(`❌ Error adding to P_Brothers: ${err.message}`);
     } finally {
       setActionLoading(false);
     }
@@ -1923,7 +2008,7 @@ export default function AdminPortal({ mode = 'main' }) {
                           </div>
 
                           <div className="admin-order-grid-details">
-                            {/* Customer Contact */}
+                            {/* Customer Contact + WhatsApp Direct Chat */}
                             <div>
                               <div className="admin-order-section-lbl">Customer Contact</div>
                               <div style={{ fontSize: '0.88rem', color: '#fff', fontWeight: 700 }}>
@@ -1932,9 +2017,33 @@ export default function AdminPortal({ mode = 'main' }) {
                               <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
                                 {ord.customer?.email || 'No email'}
                               </div>
-                              <div style={{ fontSize: '0.8rem', color: '#10b981', marginTop: '0.2rem' }}>
+                              <div style={{ fontSize: '0.8rem', color: '#10b981', marginTop: '0.2rem', fontWeight: 700 }}>
                                 {ord.customer?.phone || '+91 9508106177'}
                               </div>
+                              {getWhatsAppOrderUrl(ord) && (
+                                <a
+                                  href={getWhatsAppOrderUrl(ord)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    marginTop: '0.45rem',
+                                    padding: '4px 10px',
+                                    borderRadius: '6px',
+                                    background: '#16a34a',
+                                    color: '#ffffff',
+                                    fontSize: '0.75rem',
+                                    fontWeight: 800,
+                                    textDecoration: 'none',
+                                    boxShadow: '0 2px 8px rgba(22, 163, 74, 0.35)'
+                                  }}
+                                  title="Send direct order update on WhatsApp to recipient"
+                                >
+                                  <MessageCircle size={13} /> Chat on WhatsApp
+                                </a>
+                              )}
                             </div>
 
                             {/* Particular Delivery Address */}
@@ -1948,14 +2057,56 @@ export default function AdminPortal({ mode = 'main' }) {
                               </div>
                             </div>
 
-                            {/* Payment details */}
+                            {/* Payment & BlueDart Tracking */}
                             <div>
-                              <div className="admin-order-section-lbl">Payment Mode</div>
+                              <div className="admin-order-section-lbl">Payment &amp; BlueDart Tracking</div>
                               <div style={{ fontSize: '0.82rem', color: '#10b981', fontWeight: 700 }}>
                                 {ord.paymentStatus || 'Paid Online'}
                               </div>
-                              <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
-                                Tracking: <code>{ord.trackingNumber || `EXP-${ord.id}`}</code>
+                              <div style={{ marginTop: '0.45rem', background: 'rgba(37, 99, 235, 0.12)', border: '1px solid rgba(59, 130, 246, 0.35)', borderRadius: '8px', padding: '0.5rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#60a5fa', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <Truck size={12} /> BlueDart Tracking
+                                  </span>
+                                  {(ord.trackingUrl || ord.blueDartUrl) && (
+                                    <a
+                                      href={(ord.trackingUrl || ord.blueDartUrl).startsWith('http') ? (ord.trackingUrl || ord.blueDartUrl) : 'https://www.bluedart.com/tracking'}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      style={{ fontSize: '0.7rem', color: '#38bdf8', fontWeight: 800, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '2px' }}
+                                    >
+                                      Track <ExternalLink size={11} />
+                                    </a>
+                                  )}
+                                </div>
+                                <input
+                                  type="text"
+                                  id={`bd-awb-${ord.id}`}
+                                  defaultValue={ord.trackingNumber || `BD-${ord.id}`}
+                                  placeholder="BlueDart AWB / Tracking ID"
+                                  style={{ width: '100%', padding: '3px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.18)', background: '#0f172a', color: '#fff', fontSize: '0.72rem', fontFamily: 'monospace', marginBottom: '4px' }}
+                                />
+                                <div style={{ display: 'flex', gap: '4px' }}>
+                                  <input
+                                    type="url"
+                                    id={`bd-url-${ord.id}`}
+                                    defaultValue={ord.trackingUrl || ord.blueDartUrl || ''}
+                                    placeholder="https://www.bluedart.com/tracking..."
+                                    style={{ flex: 1, padding: '3px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.18)', background: '#0f172a', color: '#fff', fontSize: '0.72rem' }}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const urlVal = document.getElementById(`bd-url-${ord.id}`)?.value || '';
+                                      const awbVal = document.getElementById(`bd-awb-${ord.id}`)?.value || '';
+                                      handleUpdateOrderTracking(ord.id, urlVal, awbVal);
+                                    }}
+                                    disabled={actionLoading}
+                                    style={{ padding: '3px 8px', borderRadius: '4px', border: 'none', background: '#2563eb', color: '#fff', fontSize: '0.7rem', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                  >
+                                    Save
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -2457,6 +2608,26 @@ export default function AdminPortal({ mode = 'main' }) {
                           </div>
                         </div>
 
+                        {/* Quick Push to Home Screen or P_Brothers */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px', marginBottom: '0.5rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handlePushToHomeScreen(item, 'drone')}
+                            disabled={actionLoading}
+                            style={{ padding: '0.35rem', borderRadius: '6px', border: '1px solid rgba(0,200,255,0.35)', background: 'rgba(0,200,255,0.08)', color: 'var(--neon)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          >
+                            <Home size={12} /> + Home Screen
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePushToPBrothers(item, 'drone')}
+                            disabled={actionLoading}
+                            style={{ padding: '0.35rem', borderRadius: '6px', border: '1px solid rgba(255,0,170,0.35)', background: 'rgba(255,0,170,0.08)', color: '#ff00aa', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          >
+                            <Sparkles size={12} /> + P_Brothers
+                          </button>
+                        </div>
+
                         <div className="admin-card-actions-row">
                           <button
                             type="button"
@@ -2618,6 +2789,26 @@ export default function AdminPortal({ mode = 'main' }) {
                               }}
                             />
                           </div>
+                        </div>
+
+                        {/* Quick Push to Home Screen or P_Brothers */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px', marginBottom: '0.5rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handlePushToHomeScreen(item, 'robotics')}
+                            disabled={actionLoading}
+                            style={{ padding: '0.35rem', borderRadius: '6px', border: '1px solid rgba(0,200,255,0.35)', background: 'rgba(0,200,255,0.08)', color: 'var(--neon)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          >
+                            <Home size={12} /> + Home Screen
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePushToPBrothers(item, 'robotics')}
+                            disabled={actionLoading}
+                            style={{ padding: '0.35rem', borderRadius: '6px', border: '1px solid rgba(255,0,170,0.35)', background: 'rgba(255,0,170,0.08)', color: '#ff00aa', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          >
+                            <Sparkles size={12} /> + P_Brothers
+                          </button>
                         </div>
 
                         <div className="admin-card-actions-row">
@@ -2936,6 +3127,26 @@ export default function AdminPortal({ mode = 'main' }) {
                           </div>
                         </div>
 
+                        {/* Quick Push to Home Screen or P_Brothers */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px', marginBottom: '0.5rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handlePushToHomeScreen(item, '3dstudio')}
+                            disabled={actionLoading}
+                            style={{ padding: '0.35rem', borderRadius: '6px', border: '1px solid rgba(0,200,255,0.35)', background: 'rgba(0,200,255,0.08)', color: 'var(--neon)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          >
+                            <Home size={12} /> + Home Screen
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePushToPBrothers(item, '3dstudio')}
+                            disabled={actionLoading}
+                            style={{ padding: '0.35rem', borderRadius: '6px', border: '1px solid rgba(255,0,170,0.35)', background: 'rgba(255,0,170,0.08)', color: '#ff00aa', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          >
+                            <Sparkles size={12} /> + P_Brothers
+                          </button>
+                        </div>
+
                         <div className="admin-card-actions-row">
                           <button
                             type="button"
@@ -3184,6 +3395,26 @@ export default function AdminPortal({ mode = 'main' }) {
                           </div>
                         </div>
 
+                        {/* Quick Push to Home Screen or P_Brothers */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px', marginBottom: '0.5rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handlePushToHomeScreen(item, 'uav')}
+                            disabled={actionLoading}
+                            style={{ padding: '0.35rem', borderRadius: '6px', border: '1px solid rgba(0,200,255,0.35)', background: 'rgba(0,200,255,0.08)', color: 'var(--neon)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          >
+                            <Home size={12} /> + Home Screen
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePushToPBrothers(item, 'uav')}
+                            disabled={actionLoading}
+                            style={{ padding: '0.35rem', borderRadius: '6px', border: '1px solid rgba(255,0,170,0.35)', background: 'rgba(255,0,170,0.08)', color: '#ff00aa', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          >
+                            <Sparkles size={12} /> + P_Brothers
+                          </button>
+                        </div>
+
                         {/* UAV Main Screen Toggle */}
                         <button
                           type="button"
@@ -3429,28 +3660,41 @@ export default function AdminPortal({ mode = 'main' }) {
                   }
 
                   return (
-                    <div className="admin-catalog-grid">
+                    <div className="admin-items-grid">
                       {filtered.map((item) => {
                         const imgs = Array.isArray(item.images) && item.images.length > 0 ? item.images : [item.image || '/images/valorant_action_figures_1791059182363.jpg'];
                         const stockCount = typeof item.quantity === 'number' ? item.quantity : (parseInt(String(item.quantity || 0), 10) || 0);
 
                         return (
-                          <div key={item.id} className="admin-catalog-card">
-                            <div className="admin-catalog-card-image-wrap">
-                              <img src={imgs[0]} alt={item.name} />
+                          <div key={item.id} className="admin-prod-card" style={{ opacity: item.hidden ? 0.72 : 1, borderColor: item.hidden ? 'rgba(245, 158, 11, 0.45)' : undefined }}>
+                            <div style={{ position: 'relative', marginBottom: '0.75rem' }}>
+                              <ImageSlider
+                                images={imgs}
+                                alt={item.name}
+                                aspectRatio="16/9"
+                                compact={true}
+                                showThumbnails={false}
+                              />
 
-                              <span className="admin-catalog-badge" style={{ textTransform: 'uppercase', background: 'var(--neon)', color: 'var(--navy)' }}>
+                              <span style={{ position: 'absolute', top: '8px', left: '8px', zIndex: 5, textTransform: 'uppercase', background: 'var(--neon)', color: 'var(--navy)', fontSize: '0.68rem', fontWeight: 900, padding: '2px 7px', borderRadius: '4px' }}>
                                 {item.badge || 'HOT'}
                               </span>
+
+                              {item.hidden && (
+                                <span style={{ position: 'absolute', bottom: '8px', right: '8px', zIndex: 5, background: '#f59e0b', color: '#000', fontSize: '0.66rem', fontWeight: 900, padding: '2px 7px', borderRadius: '4px' }}>
+                                  🙈 HIDDEN
+                                </span>
+                              )}
 
                               <span
                                 style={{
                                   position: 'absolute',
                                   bottom: '8px',
                                   left: '8px',
+                                  zIndex: 5,
                                   background: 'rgba(10, 15, 46, 0.88)',
                                   color: 'var(--neon)',
-                                  fontSize: '0.7rem',
+                                  fontSize: '0.68rem',
                                   fontFamily: 'monospace',
                                   fontWeight: 800,
                                   padding: '2px 7px',
@@ -3471,10 +3715,11 @@ export default function AdminPortal({ mode = 'main' }) {
                                   position: 'absolute',
                                   top: '8px',
                                   right: '8px',
+                                  zIndex: 5,
                                   background: item.showInMarquee !== false ? 'rgba(16, 185, 129, 0.9)' : 'rgba(100, 116, 139, 0.8)',
                                   color: '#fff',
                                   border: 'none',
-                                  fontSize: '0.68rem',
+                                  fontSize: '0.66rem',
                                   fontWeight: 800,
                                   padding: '2px 7px',
                                   borderRadius: '12px',
@@ -3486,7 +3731,7 @@ export default function AdminPortal({ mode = 'main' }) {
                               </button>
                             </div>
 
-                            <div className="admin-catalog-card-body">
+                            <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
                                 <span style={{ fontSize: '0.72rem', color: 'var(--neon)', textTransform: 'uppercase', fontWeight: 800 }}>
                                   {item.category || 'Featured'}
