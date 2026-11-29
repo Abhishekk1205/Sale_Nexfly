@@ -26,7 +26,7 @@ import {
 
 export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
   const [config, setConfig] = useState(INITIAL_PBROTHERS_CONFIG);
-  const [products, setProducts] = useState(INITIAL_PBROTHERS_PRODUCTS);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -196,20 +196,21 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
         </div>
       </section>
 
-      {/* GTA 6 3D Action Figures Collection */}
-      <section className="pbrothers-products-section">
-        <div className="section-inner">
-          <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
-            <h2 className="section-title">
-              Official GTA 6 <span>Action Figures</span>
-            </h2>
-            <p className="section-subtitle" style={{ margin: '0 auto' }}>
-              Hand-painted ultra-fine 3D display pieces of Jason, Lucia, and Vice City vehicles. Printed with precision tough solid cores.
-            </p>
-          </div>
+      {/* GTA 6 3D Action Figures Collection (Only shown if visible figures exist) */}
+      {gtaFigures.length > 0 && (
+        <section className="pbrothers-products-section">
+          <div className="section-inner">
+            <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
+              <h2 className="section-title">
+                Official GTA 6 <span>Action Figures</span>
+              </h2>
+              <p className="section-subtitle" style={{ margin: '0 auto' }}>
+                Hand-painted ultra-fine 3D display pieces of Jason, Lucia, and Vice City vehicles. Printed with precision tough solid cores.
+              </p>
+            </div>
 
-          <div className="grid-4">
-            {(gtaFigures.length > 0 ? gtaFigures : printsData.gta6Figures).map((fig) => {
+            <div className="grid-4">
+              {gtaFigures.map((fig) => {
               const numPrice = typeof fig.price === 'number'
                 ? fig.price
                 : parseInt(String(fig.price).replace(/[^0-9]/g, ''), 10) || 999;
@@ -266,25 +267,28 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                 </div>
               );
             })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Official T-Shirts & Streetwear Merch */}
       <section className="pbrothers-streetwear-section">
         <div className="section-inner">
-          <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
-            <div className="section-tag">👕 Streetwear Apparel</div>
-            <h2 className="section-title">
-              P_Brothers × NaviDron <span>T-Shirts & Hoodies</span>
-            </h2>
-            <p className="section-subtitle" style={{ margin: '0 auto' }}>
-              Premium 240 GSM heavy combed cotton graphic tees. High-density puff & neon screen prints engineered to withstand 100+ washes.
-            </p>
-          </div>
+          {tshirts.length > 0 && (
+            <>
+              <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
+                <div className="section-tag">👕 Streetwear Apparel</div>
+                <h2 className="section-title">
+                  P_Brothers × NaviDron <span>T-Shirts & Hoodies</span>
+                </h2>
+                <p className="section-subtitle" style={{ margin: '0 auto' }}>
+                  Premium 240 GSM heavy combed cotton graphic tees. High-density puff & neon screen prints engineered to withstand 100+ washes.
+                </p>
+              </div>
 
-          <div className="grid-3">
-            {(tshirts.length > 0 ? tshirts : pBrothersData.tshirts).map((tee) => {
+              <div className="grid-3">
+                {tshirts.map((tee) => {
               const numPrice = typeof tee.price === 'number'
                 ? tee.price
                 : parseInt(String(tee.price).replace(/[^0-9]/g, ''), 10) || 799;
@@ -341,7 +345,9 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                 </div>
               );
             })}
-          </div>
+              </div>
+            </>
+          )}
 
           {/* Collab Highlights */}
           <div className="pbrothers-collab-box">
