@@ -33,8 +33,10 @@ export default function HomePage({ onOpenQuote, onAddToCart }) {
       <PrintServicesOverview onOpenQuote={onOpenQuote} />
       <hr className="neon-line" />
 
+      {/* GalleryPreview hidden by admin request
       <GalleryPreview />
       <hr className="neon-line" />
+      */}
 
       <ServicesOverview onOpenQuote={onOpenQuote} />
       <hr className="neon-line" />

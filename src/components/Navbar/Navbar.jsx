@@ -105,11 +105,13 @@ export default function Navbar({ onOpenAuth, onOpenQuote, user, onLogout, cartCo
               </Link>
             </li>
 
+            {/* Gallery hidden by admin request
             <li className="nav-item">
               <Link to="/gallery" className={`nav-link ${isActive('/gallery') ? 'active' : ''}`}>
                 Gallery
               </Link>
             </li>
+            */}
 
             <li className="nav-item">
               <Link to="/services" className={`nav-link ${isActive('/services') ? 'active' : ''}`}>
@@ -261,10 +263,12 @@ export default function Navbar({ onOpenAuth, onOpenQuote, user, onLogout, cartCo
             <span>🎮 P_Brothers × GTA 6 Drops</span>
             <span className="mob-badge">HOT</span>
           </Link>
+          {/* Gallery hidden by admin request
           <Link to="/gallery" className={`mob-link ${isActive('/gallery') ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
             <span>📸 Visual Gallery</span>
             <span className="mob-arrow">›</span>
           </Link>
+          */}
           <Link to="/services" className={`mob-link ${isActive('/services') ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
             <span>⚙️ Robotics Services</span>
             <span className="mob-arrow">›</span>

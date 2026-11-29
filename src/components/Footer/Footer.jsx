@@ -102,7 +102,7 @@ export default function Footer() {
             <div className="footer-col-title">Company</div>
             <Link to="/" className="footer-link">Home</Link>
             <Link to="/services" className="footer-link">All Services</Link>
-            <Link to="/gallery" className="footer-link">Photo & Video Gallery</Link>
+            {/* <Link to="/gallery" className="footer-link">Photo & Video Gallery</Link> */}
             <Link to="/contact" className="footer-link">Contact Us</Link>
             <Link to="/p-brothers" className="footer-link">P_Brothers Collab</Link>
           </div>
