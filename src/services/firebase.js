@@ -3107,6 +3107,15 @@ export const INITIAL_PBROTHERS_PRODUCTS = [
 
 export async function getPBrothersConfig() {
   const localKey = 'navidron_pbrothers_config';
+  // Try Firestore first so Admin updates always reflect immediately across devices
+  try {
+    const remote = await readFirestoreDoc('PBrothersConfig', 'settings');
+    if (remote && (remote.featuredVideoUrl || remote.featuredVideoId)) {
+      localStorage.setItem(localKey, JSON.stringify(remote));
+      return remote;
+    }
+  } catch (e) {}
+
   const cached = localStorage.getItem(localKey);
   if (cached) {
     try {
@@ -3116,15 +3125,6 @@ export async function getPBrothersConfig() {
       }
     } catch (e) {}
   }
-
-  // Try Firestore doc
-  try {
-    const remote = await readFirestoreDoc('PBrothersConfig', 'settings');
-    if (remote && (remote.featuredVideoUrl || remote.featuredVideoId)) {
-      localStorage.setItem(localKey, JSON.stringify(remote));
-      return remote;
-    }
-  } catch (e) {}
 
   localStorage.setItem(localKey, JSON.stringify(INITIAL_PBROTHERS_CONFIG));
   return INITIAL_PBROTHERS_CONFIG;
@@ -3146,18 +3146,19 @@ export async function savePBrothersConfig(config) {
 
 export async function getPBrothersProducts() {
   const localKey = 'navidron_catalog_pbrothers';
+  // Always read Firestore first so Admin updates & Hide/Show toggles reflect immediately
+  const cloudList = await readFirestoreCollection('PBrothersProducts');
+  if (Array.isArray(cloudList) && cloudList.length > 0) {
+    localStorage.setItem(localKey, JSON.stringify(cloudList));
+    return cloudList;
+  }
+
   const cached = localStorage.getItem(localKey);
   if (cached) {
     try {
       const parsed = JSON.parse(cached);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     } catch (e) {}
-  }
-
-  const cloudList = await readFirestoreCollection('PBrothersProducts');
-  if (Array.isArray(cloudList) && cloudList.length > 0) {
-    localStorage.setItem(localKey, JSON.stringify(cloudList));
-    return cloudList;
   }
 
   localStorage.setItem(localKey, JSON.stringify(INITIAL_PBROTHERS_PRODUCTS));

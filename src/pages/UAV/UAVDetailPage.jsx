@@ -704,7 +704,7 @@ export default function UAVDetailPage({ onAddToCart, onOpenQuote }) {
                     e.currentTarget.style.transform = 'translateY(0)';
                   }}
                 >
-                  <ShoppingCart size={18} /> Add to Flight Cart
+                  <ShoppingCart size={18} /> Add to Cart
                 </button>
 
                 <button

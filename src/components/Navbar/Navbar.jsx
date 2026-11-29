@@ -131,7 +131,7 @@ export default function Navbar({ onOpenAuth, onOpenQuote, user, onLogout, cartCo
               className="nav-cart-btn"
               onClick={onOpenCart}
               title="View Cart & Checkout"
-              aria-label="Open flight cart"
+              aria-label="Open my cart"
             >
               <ShoppingCart size={18} />
               {cartCount > 0 && <span className="nav-cart-badge">{cartCount}</span>}

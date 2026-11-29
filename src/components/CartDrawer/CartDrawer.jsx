@@ -1,5 +1,20 @@
-import React, { useState } from 'react';
-import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, MapPin, CheckCircle2, Calendar, Clock, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  Trash2,
+  Plus,
+  Minus,
+  ShoppingBag,
+  ArrowRight,
+  ArrowLeft,
+  MapPin,
+  CheckCircle2,
+  Calendar,
+  Clock,
+  AlertCircle,
+  Truck,
+  Receipt
+} from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { createGlobalOrder, clearUserCart } from '../../services/firebase';
 
@@ -14,8 +29,9 @@ export default function CartDrawer({
   userAddresses = [],
   onOpenAuth
 }) {
+  const [checkoutStep, setCheckoutStep] = useState('cart'); // 'cart' | 'checkout'
   const [selectedAddress, setSelectedAddress] = useState(null);
-  const [useCustomAddress, setUseCustomAddress] = useState(userAddresses.length === 0);
+  const [useCustomAddress, setUseCustomAddress] = useState(false);
   const [recipientName, setRecipientName] = useState(user?.name || user?.fullName || '');
   const [contactPhone, setContactPhone] = useState(user?.phone || '');
   const [contactEmail, setContactEmail] = useState(user?.email || user?.primaryEmailAddress?.emailAddress || '');
@@ -28,6 +44,37 @@ export default function CartDrawer({
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(null);
 
+  // Auto-select saved address if available; otherwise prompt to input address
+  useEffect(() => {
+    if (userAddresses && userAddresses.length > 0) {
+      setSelectedAddress((prev) => {
+        if (prev && userAddresses.some((a) => a.id === prev.id)) return prev;
+        return userAddresses[0];
+      });
+      setUseCustomAddress(false);
+    } else {
+      setSelectedAddress(null);
+      setUseCustomAddress(true);
+    }
+  }, [userAddresses, isOpen]);
+
+  // Sync user contact defaults if logged in
+  useEffect(() => {
+    if (user) {
+      if (!recipientName) setRecipientName(user.name || user.fullName || '');
+      if (!contactPhone) setContactPhone(user.phone || '');
+      if (!contactEmail) setContactEmail(user.email || user.primaryEmailAddress?.emailAddress || '');
+    }
+  }, [user]);
+
+  // Reset step to 'cart' whenever drawer closes
+  useEffect(() => {
+    if (!isOpen) {
+      setCheckoutStep('cart');
+      setAddressError('');
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const totalItems = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
@@ -38,7 +85,7 @@ export default function CartDrawer({
     return sum + rawPrice * (item.quantity || 1);
   }, 0);
 
-  // Delivery Rule: ₹169 per order. FREE if order subtotal is Rs 1,000 or above.
+  // Delivery Rule: ₹169 per order via BlueDart. FREE if order subtotal is Rs 1,000 or above.
   const isFreeDelivery = subtotal >= 1000;
   const deliveryFee = cart.length > 0 ? (isFreeDelivery ? 0 : 169) : 0;
   const gstAmount = Math.round((subtotal + deliveryFee) * 0.18);
@@ -141,6 +188,7 @@ export default function CartDrawer({
       },
       customerUid: user?.id || user?.uid || 'guest_user',
       deliveryAddress: finalDeliveryAddressStr,
+      shippingPartner: 'BlueDart Express Shipping',
       items: cart.map((it) => ({
         id: it.id,
         productId: it.productId || it.id,
@@ -168,8 +216,8 @@ export default function CartDrawer({
       paymentStatus: 'Paid Online (UPI / Card)',
       status: 'Succeeded',
       statusLabel: 'Payment Confirmed & In Assembly',
-      statusDesc: 'Order confirmed and registered successfully.',
-      trackingNumber: `EXP-${randId}`
+      statusDesc: 'Order confirmed for BlueDart Express Shipping.',
+      trackingNumber: `BD-${randId}`
     };
 
     try {
@@ -182,6 +230,7 @@ export default function CartDrawer({
       } catch (e) {}
 
       setOrderSuccess(orderPayload);
+      setCheckoutStep('cart');
     } catch (err) {
       console.error('Checkout error:', err);
       alert('Order placed locally. Note: ' + err.message);
@@ -196,15 +245,48 @@ export default function CartDrawer({
         {/* Header */}
         <div className="cart-drawer-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <div className="cart-icon-bubble">
-              <ShoppingBag size={20} color="var(--neon)" />
-            </div>
+            {checkoutStep === 'checkout' && !orderSuccess && cart.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setCheckoutStep('cart');
+                  setAddressError('');
+                }}
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  background: '#f8fafc',
+                  color: 'var(--navy)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer'
+                }}
+                title="Back to My Cart"
+              >
+                <ArrowLeft size={16} />
+              </button>
+            ) : (
+              <div className="cart-icon-bubble">
+                <ShoppingBag size={20} color="var(--neon)" />
+              </div>
+            )}
             <div>
-              <h3 style={{ margin: 0, fontFamily: 'var(--font-head)', fontSize: '1.2rem', color: 'var(--navy)' }}>
-                Your Flight Cart
+              <h3 style={{ margin: 0, fontFamily: 'var(--font-head)', fontSize: '1.15rem', color: 'var(--navy)' }}>
+                {orderSuccess
+                  ? 'Order Confirmed'
+                  : checkoutStep === 'checkout'
+                    ? 'Checkout & Bill Verification'
+                    : 'My Cart'}
               </h3>
-              <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                {totalItems} {totalItems === 1 ? 'item' : 'items'} ready for dispatch
+              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                {orderSuccess
+                  ? `Order #${orderSuccess.id}`
+                  : checkoutStep === 'checkout'
+                    ? 'Select delivery address & verify your BlueDart bill'
+                    : `${totalItems} ${totalItems === 1 ? 'item' : 'items'} in your cart`}
               </span>
             </div>
           </div>
@@ -221,7 +303,7 @@ export default function CartDrawer({
               Order Placed Successfully!
             </h4>
             <p style={{ color: '#475569', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
-              Order <strong>#{orderSuccess.id}</strong> has been registered and linked to your profile!
+              Order <strong>#{orderSuccess.id}</strong> has been registered for <strong>BlueDart Express Shipping</strong>!
             </p>
             <div style={{ background: '#f8fafc', border: '1.5px solid #e2e8f0', padding: '1rem', borderRadius: '12px', textAlign: 'left', marginBottom: '1.5rem', fontSize: '0.85rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.5rem' }}>
@@ -237,31 +319,35 @@ export default function CartDrawer({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', padding: '0.55rem 0.75rem', background: '#eff6ff', borderRadius: '8px', border: '1px solid #dbeafe', marginBottom: '0.75rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#1e40af', fontSize: '0.8rem' }}>
                   <Calendar size={14} color="#2563eb" />
-                  <span><strong>Date:</strong> {orderSuccess.orderDate || new Date(orderSuccess.createdAt || orderSuccess.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                  <span><strong>Date:</strong> {orderSuccess.orderDate}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#1e40af', fontSize: '0.8rem' }}>
                   <Clock size={14} color="#2563eb" />
-                  <span><strong>Time:</strong> {orderSuccess.orderTime || new Date(orderSuccess.createdAt || orderSuccess.date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}</span>
+                  <span><strong>Time:</strong> {orderSuccess.orderTime}</span>
                 </div>
               </div>
 
-              <div style={{ marginBottom: '0.4rem', color: '#334155' }}>
+              <div style={{ marginBottom: '0.45rem', color: '#334155' }}>
                 <strong>Recipient Address:</strong> {orderSuccess.deliveryAddress}
               </div>
+              <div style={{ marginBottom: '0.5rem', color: '#0369a1', fontWeight: 700, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <Truck size={14} /> Shipped via BlueDart Express Shipping
+              </div>
+
               <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.45rem', marginTop: '0.45rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#64748b', marginBottom: '2px' }}>
                   <span>Items Subtotal:</span>
                   <span>₹{(orderSuccess.subtotal ?? orderSuccess.totalAmount).toLocaleString('en-IN')}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#64748b', marginBottom: '2px' }}>
-                  <span>Delivery:</span>
+                  <span>BlueDart Delivery:</span>
                   <span style={{ fontWeight: 700, color: orderSuccess.deliveryFee === 0 ? '#16a34a' : '#0f172a' }}>
                     {orderSuccess.deliveryFee === 0 ? 'FREE (Above ₹1,000)' : `₹${orderSuccess.deliveryFee ?? 169}`}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#b45309', marginBottom: '4px' }}>
                   <span>GST (18%):</span>
-                  <span>+₹{(orderSuccess.gstAmount ?? Math.round((orderSuccess.totalAmount || 0) * 0.18)).toLocaleString('en-IN')}</span>
+                  <span>+₹{(orderSuccess.gstAmount ?? 0).toLocaleString('en-IN')}</span>
                 </div>
                 <div style={{ marginBottom: '0.4rem', display: 'flex', justifyContent: 'space-between', paddingTop: '4px', borderTop: '1px dashed #cbd5e1' }}>
                   <span style={{ color: '#0f172a', fontWeight: 800 }}>Total Paid:</span>
@@ -292,7 +378,7 @@ export default function CartDrawer({
               Your Cart is Empty
             </h4>
             <p style={{ color: '#64748b', fontSize: '0.88rem', maxWidth: '280px', margin: '0 auto 1.5rem' }}>
-              Explore our 3D Studio figures, high-thrust drone parts, robotics kits, and ready-to-fly UAVs.
+              Explore our 3D Studio figures, 3D printers, drone parts, robotics kits, and UAVs.
             </p>
             <button
               type="button"
@@ -303,9 +389,11 @@ export default function CartDrawer({
               Explore Products
             </button>
           </div>
-        ) : (
+        ) : checkoutStep === 'cart' ? (
+          /* ══════════════════════════════════════════════════════════════
+             STEP 1: SIMPLE MY CART VIEW (ONLY PRODUCTS, QUANTITY & SUBTOTAL)
+             ══════════════════════════════════════════════════════════════ */
           <>
-            {/* Items list */}
             <div className="cart-items-scroll">
               {cart.map((item, idx) => {
                 const numPrice = typeof item.price === 'number'
@@ -321,23 +409,7 @@ export default function CartDrawer({
                     <div className="cart-item-info">
                       <div className="cart-item-title">{item.name}</div>
                       <div className="cart-item-meta" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', margin: '3px 0' }}>
-                        {(item.productId || item.id) && (
-                          <span className="cart-meta-pill" style={{ fontFamily: 'monospace', fontWeight: 600, color: '#0369a1', background: '#e0f2fe', border: '1px solid #bae6fd' }}>
-                            ID: {item.productId || item.id}
-                          </span>
-                        )}
-                        {item.category && <span className="cart-meta-pill">{item.category}</span>}
                         {item.size && <span className="cart-meta-pill">Size: {item.size}</span>}
-                        {item.material && (
-                          <span className="cart-meta-pill" style={{ color: '#047857', background: '#d1fae5', border: '1px solid #a7f3d0' }}>
-                            {item.material}
-                          </span>
-                        )}
-                        {item.strength && (
-                          <span className="cart-meta-pill" style={{ color: '#0369a1', background: '#e0f2fe', border: '1px solid #bae6fd' }}>
-                            {item.strength}
-                          </span>
-                        )}
                         {item.uploadedPhoto && (
                           <span className="cart-meta-pill" style={{ color: '#b45309', background: '#fef3c7', border: '1px solid #fde68a' }}>
                             📷 Photo Attached
@@ -387,280 +459,368 @@ export default function CartDrawer({
               })}
             </div>
 
-            {/* Free Delivery Incentive / Status Banner */}
-            <div
-              style={{
-                margin: '0.75rem 1rem 0.25rem',
-                padding: '0.65rem 0.95rem',
-                borderRadius: '10px',
-                backgroundColor: isFreeDelivery ? 'rgba(16, 185, 129, 0.08)' : 'rgba(2, 132, 199, 0.06)',
-                border: `1.5px solid ${isFreeDelivery ? 'rgba(16, 185, 129, 0.3)' : 'rgba(2, 132, 199, 0.2)'}`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                fontSize: '0.82rem'
-              }}
-            >
-              <span style={{ fontWeight: 800, color: isFreeDelivery ? '#047857' : '#0369a1' }}>
-                {isFreeDelivery
-                  ? '🎉 FREE Delivery Unlocked! (Order above ₹1,000)'
-                  : `🚚 Add ₹${(1000 - subtotal).toLocaleString('en-IN')} more to get FREE Delivery`}
-              </span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isFreeDelivery ? '#059669' : '#0284c7' }}>
-                {isFreeDelivery ? '₹0 Delivery' : 'Standard ₹169'}
-              </span>
-            </div>
-
-            {/* Delivery Address Section */}
-            <div className="cart-address-section">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <MapPin size={16} color="var(--neon)" />
-                  <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--navy)' }}>
-                    Particular Delivery Address <span style={{ color: '#ef4444' }}>*</span>
-                  </span>
-                </div>
-
-                {userAddresses && userAddresses.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUseCustomAddress(!useCustomAddress);
-                      if (!useCustomAddress) setSelectedAddress(null);
-                    }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#0284c7',
-                      fontSize: '0.76rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      padding: 0
-                    }}
-                  >
-                    {useCustomAddress ? 'Select Saved Address' : '+ New Address'}
-                  </button>
-                )}
-              </div>
-
-              {/* Validation Error Banner */}
-              {addressError && (
-                <div
-                  style={{
-                    backgroundColor: '#fef2f2',
-                    border: '1.5px solid #fecaca',
-                    borderRadius: '8px',
-                    padding: '0.6rem 0.85rem',
-                    marginBottom: '0.75rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    color: '#991b1b',
-                    fontSize: '0.78rem',
-                    fontWeight: 700
-                  }}
-                >
-                  <AlertCircle size={16} color="#dc2626" style={{ flexShrink: 0 }} />
-                  <span>{addressError}</span>
-                </div>
-              )}
-
-              {/* Saved Addresses Options */}
-              {userAddresses && userAddresses.length > 0 && !useCustomAddress ? (
-                <div className="cart-address-options">
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '0.35rem' }}>
-                    Select a destination address for this dispatch:
-                  </div>
-                  {userAddresses.map((addr) => (
-                    <label
-                      key={addr.id}
-                      className={`cart-addr-radio ${selectedAddress?.id === addr.id ? 'active' : ''}`}
-                      onClick={() => setSelectedAddress(addr)}
-                    >
-                      <input
-                        type="radio"
-                        name="cartAddress"
-                        checked={selectedAddress?.id === addr.id}
-                        onChange={() => setSelectedAddress(addr)}
-                      />
-                      <span>
-                        <strong>{addr.tag || 'Saved Address'}:</strong> {addr.street}{addr.landmark ? `, Landmark: ${addr.landmark}` : ''}, {addr.city} ({addr.pincode})
-                        {addr.recipient && <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Recipient: {addr.recipient} {addr.phone ? `(${addr.phone})` : ''}</div>}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                /* Complete Detailed Address Form */
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
-                    <div>
-                      <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
-                        Full Name <span style={{ color: '#ef4444' }}>*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="cart-address-input"
-                        value={recipientName}
-                        onChange={(e) => {
-                          setRecipientName(e.target.value);
-                          if (addressError) setAddressError('');
-                        }}
-                        placeholder="Recipient Name"
-                      />
-                    </div>
-                    <div>
-                      <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
-                        Contact Phone <span style={{ color: '#ef4444' }}>*</span>
-                      </label>
-                      <input
-                        type="tel"
-                        className="cart-address-input"
-                        value={contactPhone}
-                        onChange={(e) => {
-                          setContactPhone(e.target.value);
-                          if (addressError) setAddressError('');
-                        }}
-                        placeholder="10-digit Mobile No."
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
-                      Contact Email Address <span style={{ color: '#ef4444' }}>*</span>
-                    </label>
-                    <input
-                      type="email"
-                      className="cart-address-input"
-                      value={contactEmail}
-                      onChange={(e) => {
-                        setContactEmail(e.target.value);
-                        if (addressError) setAddressError('');
-                      }}
-                      placeholder="e.g. pilot@example.com (For Order Tracking)"
-                    />
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
-                      House / Flat / Street / Area <span style={{ color: '#ef4444' }}>*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="cart-address-input"
-                      value={streetAddress}
-                      onChange={(e) => {
-                        setStreetAddress(e.target.value);
-                        if (addressError) setAddressError('');
-                      }}
-                      placeholder="Flat/House No., Building Name, Street, Locality"
-                    />
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '0.45rem' }}>
-                    <div>
-                      <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
-                        City <span style={{ color: '#ef4444' }}>*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="cart-address-input"
-                        value={city}
-                        onChange={(e) => {
-                          setCity(e.target.value);
-                          if (addressError) setAddressError('');
-                        }}
-                        placeholder="City"
-                      />
-                    </div>
-                    <div>
-                      <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
-                        State
-                      </label>
-                      <input
-                        type="text"
-                        className="cart-address-input"
-                        value={stateName}
-                        onChange={(e) => setStateName(e.target.value)}
-                        placeholder="State"
-                      />
-                    </div>
-                    <div>
-                      <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
-                        PIN Code <span style={{ color: '#ef4444' }}>*</span>
-                      </label>
-                      <input
-                        type="text"
-                        className="cart-address-input"
-                        value={pincode}
-                        onChange={(e) => {
-                          setPincode(e.target.value);
-                          if (addressError) setAddressError('');
-                        }}
-                        placeholder="6 Digits"
-                        maxLength={6}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '2px' }}>
-                      Nearby Landmark (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      className="cart-address-input"
-                      value={customLandmark}
-                      onChange={(e) => setCustomLandmark(e.target.value)}
-                      placeholder="e.g. Near City Hospital / Metro Gate 2"
-                    />
-                  </div>
-
-                  <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block', marginTop: '0.1rem' }}>
-                    🛡️ Verified Pan-India delivery via express insured courier with live SMS & WhatsApp tracking.
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Footer Summary & Checkout */}
+            {/* Simple Cart Footer */}
             <div className="cart-drawer-footer">
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', color: '#64748b', marginBottom: '0.35rem' }}>
-                <span>Items Subtotal (Excl. GST):</span>
-                <span style={{ fontWeight: 700, color: '#0f172a' }}>₹{subtotal.toLocaleString('en-IN')}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#475569', marginBottom: '0.35rem' }}>
-                <span>🚚 Delivery:</span>
-                <span style={{ fontWeight: 800, color: deliveryFee === 0 ? '#16a34a' : '#0f172a' }}>
-                  {deliveryFee === 0 ? 'FREE (Above ₹1,000)' : `₹${deliveryFee}`}
-                </span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#b45309', marginBottom: '0.65rem' }}>
-                <span>🧾 GST (18% on total bill):</span>
-                <span style={{ fontWeight: 700 }}>+₹{gstAmount.toLocaleString('en-IN')}</span>
+              <div
+                style={{
+                  marginBottom: '0.75rem',
+                  padding: '0.55rem 0.85rem',
+                  borderRadius: '8px',
+                  backgroundColor: isFreeDelivery ? 'rgba(16, 185, 129, 0.08)' : 'rgba(2, 132, 199, 0.06)',
+                  border: `1px solid ${isFreeDelivery ? 'rgba(16, 185, 129, 0.3)' : 'rgba(2, 132, 199, 0.2)'}`,
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  color: isFreeDelivery ? '#047857' : '#0369a1',
+                  textAlign: 'center'
+                }}
+              >
+                {isFreeDelivery
+                  ? '🎉 FREE BlueDart Shipping Unlocked! (Above ₹1,000)'
+                  : `🚚 Add ₹${(1000 - subtotal).toLocaleString('en-IN')} more for FREE BlueDart Shipping`}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.65rem', borderTop: '1.5px solid #e2e8f0', marginBottom: '0.95rem' }}>
-                <span style={{ color: '#0f172a', fontWeight: 800, fontSize: '0.95rem' }}>Final Total Bill Amount:</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                <span style={{ color: '#475569', fontWeight: 700, fontSize: '0.92rem' }}>
+                  Subtotal ({totalItems} {totalItems === 1 ? 'item' : 'items'}):
+                </span>
                 <span style={{ fontFamily: 'var(--font-head)', fontSize: '1.35rem', color: 'var(--navy)', fontWeight: 900 }}>
-                  ₹{totalAmount.toLocaleString('en-IN')}
+                  ₹{subtotal.toLocaleString('en-IN')}
                 </span>
               </div>
 
               <button
                 type="button"
                 className="cart-checkout-btn"
+                onClick={() => setCheckoutStep('checkout')}
+              >
+                Proceed to Checkout
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          </>
+        ) : (
+          /* ══════════════════════════════════════════════════════════════
+             STEP 2: CHECKOUT — ADDRESS SELECTION + DETAILED VERIFICATION BILL
+             ══════════════════════════════════════════════════════════════ */
+          <>
+            <div className="cart-items-scroll" style={{ padding: '0.85rem 1rem' }}>
+              {/* 1. Delivery Address Section */}
+              <div style={{ background: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: '12px', padding: '0.9rem', marginBottom: '1rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <MapPin size={16} color="var(--neon)" />
+                    <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--navy)' }}>
+                      Delivery Address <span style={{ color: '#ef4444' }}>*</span>
+                    </span>
+                  </div>
+
+                  {userAddresses && userAddresses.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseCustomAddress(!useCustomAddress);
+                        if (!useCustomAddress) setSelectedAddress(null);
+                        else setSelectedAddress(userAddresses[0]);
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#0284c7',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        padding: 0
+                      }}
+                    >
+                      {useCustomAddress ? 'Use Saved Address' : '+ Add New Address'}
+                    </button>
+                  )}
+                </div>
+
+                {/* Validation Error Banner */}
+                {addressError && (
+                  <div
+                    style={{
+                      backgroundColor: '#fef2f2',
+                      border: '1.5px solid #fecaca',
+                      borderRadius: '8px',
+                      padding: '0.6rem 0.85rem',
+                      marginBottom: '0.75rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      color: '#991b1b',
+                      fontSize: '0.78rem',
+                      fontWeight: 700
+                    }}
+                  >
+                    <AlertCircle size={16} color="#dc2626" style={{ flexShrink: 0 }} />
+                    <span>{addressError}</span>
+                  </div>
+                )}
+
+                {/* Saved Addresses (Auto-selected if available) */}
+                {userAddresses && userAddresses.length > 0 && !useCustomAddress ? (
+                  <div className="cart-address-options">
+                    {userAddresses.map((addr) => (
+                      <label
+                        key={addr.id}
+                        className={`cart-addr-radio ${selectedAddress?.id === addr.id ? 'active' : ''}`}
+                        onClick={() => setSelectedAddress(addr)}
+                      >
+                        <input
+                          type="radio"
+                          name="cartAddress"
+                          checked={selectedAddress?.id === addr.id}
+                          onChange={() => setSelectedAddress(addr)}
+                        />
+                        <span>
+                          <strong>{addr.tag || 'Saved Address'}:</strong> {addr.street}{addr.landmark ? `, Landmark: ${addr.landmark}` : ''}, {addr.city} ({addr.pincode})
+                          {addr.recipient && <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Recipient: {addr.recipient} {addr.phone ? `(${addr.phone})` : ''}</div>}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  /* Complete Detailed Address Form (Shown if no saved address or + New Address clicked) */
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+                      <div>
+                        <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
+                          Full Name <span style={{ color: '#ef4444' }}>*</span>
+                        </label>
+                        <input
+                          type="text"
+                          className="cart-address-input"
+                          value={recipientName}
+                          onChange={(e) => {
+                            setRecipientName(e.target.value);
+                            if (addressError) setAddressError('');
+                          }}
+                          placeholder="Recipient Name"
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
+                          Contact Phone <span style={{ color: '#ef4444' }}>*</span>
+                        </label>
+                        <input
+                          type="tel"
+                          className="cart-address-input"
+                          value={contactPhone}
+                          onChange={(e) => {
+                            setContactPhone(e.target.value);
+                            if (addressError) setAddressError('');
+                          }}
+                          placeholder="10-digit Mobile No."
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
+                        Contact Email Address <span style={{ color: '#ef4444' }}>*</span>
+                      </label>
+                      <input
+                        type="email"
+                        className="cart-address-input"
+                        value={contactEmail}
+                        onChange={(e) => {
+                          setContactEmail(e.target.value);
+                          if (addressError) setAddressError('');
+                        }}
+                        placeholder="e.g. you@example.com"
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
+                        House / Flat / Street / Area <span style={{ color: '#ef4444' }}>*</span>
+                      </label>
+                      <input
+                        type="text"
+                        className="cart-address-input"
+                        value={streetAddress}
+                        onChange={(e) => {
+                          setStreetAddress(e.target.value);
+                          if (addressError) setAddressError('');
+                        }}
+                        placeholder="Flat/House No., Building Name, Street, Locality"
+                      />
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '0.45rem' }}>
+                      <div>
+                        <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
+                          City <span style={{ color: '#ef4444' }}>*</span>
+                        </label>
+                        <input
+                          type="text"
+                          className="cart-address-input"
+                          value={city}
+                          onChange={(e) => {
+                            setCity(e.target.value);
+                            if (addressError) setAddressError('');
+                          }}
+                          placeholder="City"
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
+                          State
+                        </label>
+                        <input
+                          type="text"
+                          className="cart-address-input"
+                          value={stateName}
+                          onChange={(e) => setStateName(e.target.value)}
+                          placeholder="State"
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '2px' }}>
+                          PIN Code <span style={{ color: '#ef4444' }}>*</span>
+                        </label>
+                        <input
+                          type="text"
+                          className="cart-address-input"
+                          value={pincode}
+                          onChange={(e) => {
+                            setPincode(e.target.value);
+                            if (addressError) setAddressError('');
+                          }}
+                          placeholder="6 Digits"
+                          maxLength={6}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '2px' }}>
+                        Nearby Landmark (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        className="cart-address-input"
+                        value={customLandmark}
+                        onChange={(e) => setCustomLandmark(e.target.value)}
+                        placeholder="e.g. Near City Hospital / Metro Gate 2"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Detailed Order Verification Bill & BlueDart Shipping */}
+              <div style={{ background: '#ffffff', border: '1.5px solid #cbd5e1', borderRadius: '12px', padding: '0.95rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.7rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Receipt size={16} color="#0284c7" />
+                    <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--navy)' }}>
+                      Order Verification Bill
+                    </span>
+                  </div>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b' }}>
+                    {totalItems} {totalItems === 1 ? 'Item' : 'Items'}
+                  </span>
+                </div>
+
+                {/* Itemized Product Lines */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                  {cart.map((it, i) => {
+                    const unitP = typeof it.price === 'number'
+                      ? it.price
+                      : parseInt(String(it.price).replace(/[^0-9]/g, ''), 10) || 0;
+                    const qty = it.quantity || 1;
+                    return (
+                      <div
+                        key={`bill-${it.id}-${i}`}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'flex-start',
+                          gap: '0.5rem',
+                          fontSize: '0.8rem',
+                          paddingBottom: '0.4rem',
+                          borderBottom: i === cart.length - 1 ? 'none' : '1px dashed #e2e8f0'
+                        }}
+                      >
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: 700, color: '#0f172a' }}>{it.name}</div>
+                          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                            Qty: {qty} × ₹{unitP.toLocaleString('en-IN')}
+                            {it.size ? ` • Size: ${it.size}` : ''}
+                          </div>
+                        </div>
+                        <div style={{ fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                          ₹{(unitP * qty).toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* BlueDart Shipping Highlight */}
+                <div
+                  style={{
+                    background: '#eff6ff',
+                    border: '1px solid #bfdbfe',
+                    borderRadius: '8px',
+                    padding: '0.55rem 0.75rem',
+                    marginBottom: '0.75rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    fontSize: '0.78rem',
+                    color: '#1e40af',
+                    fontWeight: 700
+                  }}
+                >
+                  <Truck size={16} color="#2563eb" style={{ flexShrink: 0 }} />
+                  <span>Shipped via BlueDart Express Shipping (Insured &amp; Tracked)</span>
+                </div>
+
+                {/* Bill Breakdown */}
+                <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.6rem', fontSize: '0.82rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', marginBottom: '0.3rem' }}>
+                    <span>Items Subtotal (Excl. GST):</span>
+                    <span style={{ fontWeight: 700, color: '#0f172a' }}>₹{subtotal.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', marginBottom: '0.3rem' }}>
+                    <span>BlueDart Shipping:</span>
+                    <span style={{ fontWeight: 800, color: deliveryFee === 0 ? '#16a34a' : '#0f172a' }}>
+                      {deliveryFee === 0 ? 'FREE (Above ₹1,000)' : `₹${deliveryFee}`}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#b45309', marginBottom: '0.45rem' }}>
+                    <span>GST (18%):</span>
+                    <span style={{ fontWeight: 700 }}>+₹{gstAmount.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.5rem', borderTop: '1.5px dashed #cbd5e1' }}>
+                    <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.92rem' }}>Final Payable Total:</span>
+                    <span style={{ fontFamily: 'var(--font-head)', fontSize: '1.25rem', fontWeight: 900, color: 'var(--navy)' }}>
+                      ₹{totalAmount.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Checkout Footer */}
+            <div className="cart-drawer-footer">
+              <button
+                type="button"
+                className="cart-checkout-btn"
                 onClick={handleCheckout}
                 disabled={isPlacingOrder}
               >
-                {isPlacingOrder ? 'Confirming Order...' : 'Confirm Order & Checkout'}
+                {isPlacingOrder ? 'Confirming Order...' : `Confirm & Pay ₹${totalAmount.toLocaleString('en-IN')}`}
                 <ArrowRight size={16} />
               </button>
 
               {!user && (
                 <p style={{ textAlign: 'center', margin: '0.6rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
-                  Tip: <span style={{ color: 'var(--neon)', cursor: 'pointer', fontWeight: 600 }} onClick={onOpenAuth}>Sign In</span> to automatically link this order to your pilot dashboard.
+                  Tip: <span style={{ color: 'var(--neon)', cursor: 'pointer', fontWeight: 600 }} onClick={onOpenAuth}>Sign In</span> to save &amp; auto-select your addresses.
                 </p>
               )}
             </div>

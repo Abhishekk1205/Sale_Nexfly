@@ -439,7 +439,7 @@ export default function ProfilePage({
             onClick={() => setActiveTab('cart')}
           >
             <ShoppingCart size={18} />
-            <span>Flight Cart ({cart.length})</span>
+            <span>My Cart ({cart.length})</span>
           </button>
         </div>
 
