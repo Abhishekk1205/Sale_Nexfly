@@ -1891,16 +1891,154 @@ export const INITIAL_DRONE_ACCESSORIES = [
       { label: "ND Filter Slot", val: "Telesin & TBS ND filter compatible" },
       { label: "Weight", val: "22g" }
     ]
+  },
+  {
+    id: "printer-creality-ender3-v3-ke",
+    productId: "3DP-CR-KE",
+    name: "Creality Ender-3 V3 KE High-Speed 3D Printer",
+    category: "3D Printers",
+    brand: "Creality 3D",
+    price: 24999,
+    quantity: 12,
+    image: "/images/creality_3d_printer.jpg",
+    images: [
+      "/images/creality_3d_printer.jpg",
+      "/images/3d_printed_gift_pack.jpg"
+    ],
+    desc: "500mm/s ultra-fast Klipper-powered Creality 3D printer featuring Sprite direct-drive extruder, dual-fan cooling, CR-Touch hands-free auto-leveling, and linear X-axis rail.",
+    boxIncludes: [
+      "1x Creality Ender-3 V3 KE Printer Frame & Gantry",
+      "1x 4.3-inch Color Smart Touchscreen",
+      "1x PEI Flexible Magnetic Build Plate",
+      "1x Filament Spool Holder & Runout Sensor",
+      "1x Tool Kit, Nozzle Cleaner & Sample PLA Spool"
+    ],
+    specs: [
+      { label: "Build Volume", val: "220 × 220 × 240 mm" },
+      { label: "Max Print Speed", val: "500 mm/s (8000 mm/s² Accel)" },
+      { label: "Extruder", val: "Sprite Direct Drive (300°C Hotend)" },
+      { label: "Bed Leveling", val: "CR-Touch Auto Leveling" },
+      { label: "Supported Filaments", val: "PLA, PETG, ABS, TPU (95A), ASA" },
+      { label: "Connectivity", val: "Wi-Fi, LAN, USB Drive" }
+    ]
+  },
+  {
+    id: "printer-creality-k1c",
+    productId: "3DP-CR-K1C",
+    name: "Creality K1C Carbon-Fiber CoreXY 3D Printer",
+    category: "3D Printers",
+    brand: "Creality 3D",
+    price: 51999,
+    quantity: 8,
+    image: "/images/creality_3d_printer.jpg",
+    images: [
+      "/images/creality_3d_printer.jpg",
+      "/images/hero_drone_bg.jpg"
+    ],
+    desc: "All-metal CoreXY enclosed 600mm/s flagship Creality printer engineered for carbon-fiber reinforced filaments (PLA-CF, PA-CF) with AI LiDAR camera monitoring and clog-free Tri-Metal Unicorn nozzle.",
+    boxIncludes: [
+      "1x Creality K1C Fully Assembled Enclosed Printer",
+      "1x Tri-Metal Quick-Swap Unicorn Nozzle (Installed)",
+      "1x AI Monitoring Camera & Active Carbon Filter",
+      "1x PEI Textured Build Plate & Power Cable",
+      "1x Starter Hyper-PLA Filament & Spares Kit"
+    ],
+    specs: [
+      { label: "Build Volume", val: "220 × 220 × 250 mm" },
+      { label: "Max Print Speed", val: "600 mm/s (20,000 mm/s² Accel)" },
+      { label: "Kinematics", val: "CoreXY Enclosed Chamber" },
+      { label: "Nozzle Temp", val: "Up to 300°C Hardened Steel Tip" },
+      { label: "Supported Filaments", val: "PLA-CF, PA-CF, PETG-CF, ABS, PLA, TPU" },
+      { label: "Smart Features", val: "AI Spaghetti Detection & Time-Lapse" }
+    ]
+  },
+  {
+    id: "printer-bambulab-a1-mini",
+    productId: "3DP-BL-A1MC",
+    name: "Bambu Lab A1 Mini Combo (with AMS Lite)",
+    category: "3D Printers",
+    brand: "Bambu Lab",
+    price: 36999,
+    quantity: 10,
+    image: "/images/bambulab_3d_printer.jpg",
+    images: [
+      "/images/bambulab_3d_printer.jpg",
+      "/images/3d_printed_gift_pack.jpg"
+    ],
+    desc: "Plug-and-play multi-color 3D printing straight out of the box. Includes AMS Lite for 4-color automatic filament switching, active flow-rate compensation, and whisper-quiet <48 dB operation.",
+    boxIncludes: [
+      "1x Bambu Lab A1 Mini Pre-Assembled Printer",
+      "1x AMS Lite 4-Spool Multi-Color Feeder Unit",
+      "1x Bambu Textured PEI Plate",
+      "1x Stainless Steel Quick-Swap Hotend (0.4mm)",
+      "1x PTFE Tubes, Unclogging Pin & Filament Swatches"
+    ],
+    specs: [
+      { label: "Build Volume", val: "180 × 180 × 180 mm" },
+      { label: "Multi-Color", val: "4-Color Included (AMS Lite)" },
+      { label: "Max Print Speed", val: "500 mm/s (10,000 mm/s² Accel)" },
+      { label: "Noise Level", val: "≤ 48 dB (Silent Mode)" },
+      { label: "Calibration", val: "Full Auto Z-Offset, Bed & Flow" },
+      { label: "Supported Filaments", val: "PLA, PETG, TPU, PVA" }
+    ]
+  },
+  {
+    id: "printer-bambulab-p1s-combo",
+    productId: "3DP-BL-P1SC",
+    name: "Bambu Lab P1S Combo (Enclosed + AMS)",
+    category: "3D Printers",
+    brand: "Bambu Lab",
+    price: 82999,
+    quantity: 6,
+    image: "/images/bambulab_3d_printer.jpg",
+    images: [
+      "/images/bambulab_3d_printer.jpg",
+      "/images/fpv_racing_drone.jpg"
+    ],
+    desc: "High-speed enclosed CoreXY 3D printer paired with the 4-slot AMS (expandable up to 16 colors). Ideal for drone frames, engineering parts in ABS/ASA/PA, and multi-color collectibles.",
+    boxIncludes: [
+      "1x Bambu Lab P1S Enclosed CoreXY 3D Printer",
+      "1x Bambu Lab AMS (Automatic Material System)",
+      "1x Bambu Textured PEI Build Plate",
+      "1x Spare Hotend Assembly & Filament Cutter",
+      "1x Bambu Bus Cables & Sample PLA Spools"
+    ],
+    specs: [
+      { label: "Build Volume", val: "256 × 256 × 256 mm" },
+      { label: "Multi-Color", val: "4-Slot AMS Included (Up to 16)" },
+      { label: "Max Print Speed", val: "500 mm/s (20,000 mm/s² Accel)" },
+      { label: "Kinematics", val: "Enclosed CoreXY with Cooling Fan" },
+      { label: "Supported Filaments", val: "PLA, PETG, TPU, ABS, ASA, PA, PC" },
+      { label: "Monitoring", val: "Built-in Chamber Camera + Handy App" }
+    ]
   }
 ];
 
 export async function getDroneAccessories() {
   const localKey = 'navidron_catalog_drone_accessories';
+  const printerSeedFlag = 'navidron_seeded_3dprinters_v1';
   const cached = localStorage.getItem(localKey);
   let localList = null;
   if (cached) {
     try { localList = JSON.parse(cached); } catch (e) {}
   }
+
+  const ensurePrintersSeeded = async (list) => {
+    if (localStorage.getItem(printerSeedFlag) === 'true') return list;
+    const existingIds = new Set(list.map((i) => i.id));
+    const missingPrinters = INITIAL_DRONE_ACCESSORIES.filter(
+      (item) => item.id.startsWith('printer-') && !existingIds.has(item.id)
+    );
+    if (missingPrinters.length > 0) {
+      missingPrinters.forEach((item) => writeFirestoreDoc('DroneAccessories', item.id, item));
+      const merged = [...list, ...missingPrinters];
+      localStorage.setItem(localKey, JSON.stringify(merged));
+      localStorage.setItem(printerSeedFlag, 'true');
+      return merged;
+    }
+    localStorage.setItem(printerSeedFlag, 'true');
+    return list;
+  };
 
   const cloudList = await readFirestoreCollection('DroneAccessories');
   if (Array.isArray(cloudList) && cloudList.length > 0) {
@@ -1909,8 +2047,9 @@ export async function getDroneAccessories() {
       productId: item.productId && String(item.productId).trim() ? String(item.productId).trim() : (item.id || ''),
       images: Array.isArray(item.images) && item.images.length > 0 ? item.images : [item.image || '/images/fpv_racing_drone.jpg']
     }));
-    localStorage.setItem(localKey, JSON.stringify(normalized));
-    return normalized;
+    const withPrinters = await ensurePrintersSeeded(normalized);
+    localStorage.setItem(localKey, JSON.stringify(withPrinters));
+    return withPrinters;
   }
 
   if (localList && localList.length > 0) {
@@ -1919,10 +2058,11 @@ export async function getDroneAccessories() {
       productId: item.productId && String(item.productId).trim() ? String(item.productId).trim() : (item.id || ''),
       images: Array.isArray(item.images) && item.images.length > 0 ? item.images : [item.image || '/images/fpv_racing_drone.jpg']
     }));
-    return normalized;
+    return await ensurePrintersSeeded(normalized);
   }
 
   localStorage.setItem(localKey, JSON.stringify(INITIAL_DRONE_ACCESSORIES));
+  localStorage.setItem(printerSeedFlag, 'true');
   INITIAL_DRONE_ACCESSORIES.forEach((item) => writeFirestoreDoc('DroneAccessories', item.id, item));
   return INITIAL_DRONE_ACCESSORIES;
 }

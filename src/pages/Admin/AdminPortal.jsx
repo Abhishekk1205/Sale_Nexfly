@@ -239,7 +239,9 @@ export default function AdminPortal({ mode = 'main' }) {
     printTime: '',
     speed: '',
     flightTime: '',
-    range: ''
+    range: '',
+    specsText: '',
+    boxIncludesText: ''
   });
 
   // Lightbox for reviewing customer uploaded photos & packaging pics
@@ -277,7 +279,9 @@ export default function AdminPortal({ mode = 'main' }) {
       speed: item.speed || '',
       flightTime: item.flightTime || '',
       makerWorldUrl: item.makerWorldUrl || '',
-      range: item.range || ''
+      range: item.range || '',
+      specsText: Array.isArray(item.specs) ? item.specs.map((s) => `${s.label}: ${s.val}`).join('\n') : '',
+      boxIncludesText: Array.isArray(item.boxIncludes) ? item.boxIncludes.join('\n') : ''
     });
     setEditProductModalOpen(true);
   };
@@ -304,6 +308,24 @@ export default function AdminPortal({ mode = 'main' }) {
 
     const hasSizeChart = type === '3dstudio' && editProductForm.category !== 'Accessories' && editProductForm.category !== 'Others';
 
+    const parsedSpecs = (editProductForm.specsText || '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const colonIdx = line.indexOf(':');
+        if (colonIdx === -1) return { label: 'Feature', val: line };
+        return {
+          label: line.slice(0, colonIdx).trim(),
+          val: line.slice(colonIdx + 1).trim()
+        };
+      });
+
+    const parsedBoxIncludes = (editProductForm.boxIncludesText || '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+
     const updatedItem = {
       ...item,
       productId: updatedProductId,
@@ -326,6 +348,8 @@ export default function AdminPortal({ mode = 'main' }) {
       ] : undefined,
       quantity: numQty,
       desc: editProductForm.desc,
+      specs: (type === 'drone' || type === 'robotics') ? parsedSpecs : item.specs,
+      boxIncludes: (type === 'drone' || type === 'robotics') ? parsedBoxIncludes : item.boxIncludes,
       size: hasSizeChart ? (editProductForm.size || '20cm') : 'Standard',
       material: editProductForm.material,
       infill: '25% Strength',
@@ -2105,7 +2129,7 @@ export default function AdminPortal({ mode = 'main' }) {
                           cursor: 'pointer'
                         }}
                       >
-                        Drone Parts ({droneParts.length})
+                        Drone Parts & 3D Printers ({droneParts.length})
                       </button>
                       <button
                         type="button"
@@ -4375,6 +4399,37 @@ export default function AdminPortal({ mode = 'main' }) {
                   placeholder="Provide rich details about material quality, craftsmanship, technical specifications, and compatibility..."
                 />
               </div>
+
+              {/* Dynamic Specs & Box Contents for Drone Parts, 3D Printers & Robotics Kits */}
+              {(editingProductTarget.type === 'drone' || editingProductTarget.type === 'robotics') && (
+                <div style={{ background: 'rgba(0,200,255,0.06)', border: '1px solid rgba(0,200,255,0.2)', padding: '0.85rem', borderRadius: '8px', marginBottom: '0.9rem' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--neon)', marginBottom: '0.65rem' }}>
+                    ⚙️ Technical Specifications & Box Contents
+                  </div>
+                  <div className="admin-input-group" style={{ marginBottom: '0.75rem' }}>
+                    <label style={{ fontSize: '0.75rem' }}>Technical Specifications (Format: &quot;Label: Value&quot; — one per line)</label>
+                    <textarea
+                      rows={4}
+                      className="admin-input-field"
+                      style={{ resize: 'vertical', lineHeight: 1.45, fontFamily: 'monospace', fontSize: '0.8rem' }}
+                      value={editProductForm.specsText}
+                      onChange={(e) => setEditProductForm((prev) => ({ ...prev, specsText: e.target.value }))}
+                      placeholder={"Build Volume: 256 × 256 × 256 mm\nMax Print Speed: 500 mm/s"}
+                    />
+                  </div>
+                  <div className="admin-input-group">
+                    <label style={{ fontSize: '0.75rem' }}>What&apos;s In The Box (one item per line)</label>
+                    <textarea
+                      rows={3}
+                      className="admin-input-field"
+                      style={{ resize: 'vertical', lineHeight: 1.45, fontSize: '0.8rem' }}
+                      value={editProductForm.boxIncludesText}
+                      onChange={(e) => setEditProductForm((prev) => ({ ...prev, boxIncludesText: e.target.value }))}
+                      placeholder={"1x 3D Printer Frame\n1x PEI Build Plate"}
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Dynamic Specifics for 3D Studio Items */}
               {editingProductTarget.type === '3dstudio' && (

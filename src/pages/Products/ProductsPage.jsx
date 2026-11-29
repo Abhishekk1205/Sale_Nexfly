@@ -24,6 +24,7 @@ import ImageSlider from '../../components/ImageSlider/ImageSlider';
 
 const DRONE_CATEGORIES = [
   { id: 'all', label: 'All Products', icon: Boxes },
+  { id: '3D Printers', label: '3D Printers (Creality & Bambu)', icon: Printer },
   { id: 'Motors', label: 'Motors', icon: Zap },
   { id: 'Electronics', label: 'Electronics & Flight Controllers', icon: Cpu },
   { id: 'Frames', label: 'Frames & Carbon Fiber', icon: Wrench },
@@ -125,13 +126,14 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
         counts[c.id] = products.filter((p) => {
           const cat = (p.category || '').toLowerCase();
           const target = c.id.toLowerCase();
+          if (c.id === '3D Printers') return cat.includes('printer') || cat.includes('creality') || cat.includes('bambu');
           if (c.id === 'Robotics Kits') return p.isKit === true || cat.includes('robot');
           if (c.id === 'Motors') return cat.includes('motor');
           if (c.id === 'Electronics') return cat.includes('elect') || cat.includes('stack') || cat.includes('flight') || cat.includes('esc');
           if (c.id === 'Frames') return cat.includes('frame') || cat.includes('carbon');
           if (c.id === 'Propellers') return cat.includes('prop');
           if (c.id === 'Batteries') return cat.includes('batt') || cat.includes('power');
-          if (c.id === '3D Accessories') return cat.includes('3d');
+          if (c.id === '3D Accessories') return cat.includes('3d') && !cat.includes('printer');
           return cat.includes(target);
         }).length;
       }
@@ -144,7 +146,9 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
       // Category match
       if (activeCategory !== 'all') {
         const cat = (p.category || '').toLowerCase();
-        if (activeCategory === 'Robotics Kits') {
+        if (activeCategory === '3D Printers') {
+          if (!cat.includes('printer') && !cat.includes('creality') && !cat.includes('bambu')) return false;
+        } else if (activeCategory === 'Robotics Kits') {
           if (!p.isKit && !cat.includes('robot')) return false;
         } else if (activeCategory === 'Motors') {
           if (!cat.includes('motor')) return false;
@@ -157,10 +161,10 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
         } else if (activeCategory === 'Batteries') {
           if (!cat.includes('batt') && !cat.includes('power')) return false;
         } else if (activeCategory === '3D Accessories') {
-          if (!cat.includes('3d')) return false;
+          if (!cat.includes('3d') || cat.includes('printer')) return false;
         } else if (activeCategory === 'Others') {
           // If not one of the majors
-          const isMajor = cat.includes('motor') || cat.includes('elect') || cat.includes('frame') || cat.includes('robot') || cat.includes('prop') || cat.includes('batt') || cat.includes('3d');
+          const isMajor = cat.includes('printer') || cat.includes('motor') || cat.includes('elect') || cat.includes('frame') || cat.includes('robot') || cat.includes('prop') || cat.includes('batt') || cat.includes('3d');
           if (isMajor) return false;
         } else {
           if (!cat.includes(activeCategory.toLowerCase())) return false;
@@ -279,7 +283,7 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
                   padding: '3px 8px'
                 }}
               >
-                {p.isKit ? 'ROBOTICS KIT' : 'DRONE PART'}
+                {p.isKit ? 'ROBOTICS KIT' : ((p.category || '').toLowerCase().includes('printer') ? '3D PRINTER' : 'DRONE PART')}
               </span>
             )}
           </div>
