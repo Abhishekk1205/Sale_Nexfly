@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { pBrothersData } from '../../data/pBrothersData';
 import { printsData } from '../../data/printsData';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../../services/firebase';
 
 export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
+  const navigate = useNavigate();
   const [config, setConfig] = useState(INITIAL_PBROTHERS_CONFIG);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -218,7 +219,12 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
               const availableSize = Array.isArray(fig.sizes) ? fig.sizes.join(', ') : (fig.size || '20cm');
 
               return (
-                <div key={fig.id} className="card" style={{ background: '#ffffff', borderRadius: '16px', border: '1.5px solid #e2e8f0', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                <div
+                  key={fig.id}
+                  className="card"
+                  onClick={() => navigate(`/p-brothers/${fig.id}`)}
+                  style={{ background: '#ffffff', borderRadius: '16px', border: '1.5px solid #e2e8f0', overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer' }}
+                >
                   <div style={{ position: 'relative' }}>
                     <img src={fig.image || fig.img || '/images/gta6_merchandise_banner_1791059157486.jpg'} alt={fig.name} className="card-img" />
                   </div>
@@ -236,7 +242,11 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                       <span className="pbrothers-card-desc">
                         {fig.desc}
                       </span>
-                      <Link to="/prints?category=Game Characters" className="pbrothers-card-more">
+                      <Link
+                        to={`/p-brothers/${fig.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="pbrothers-card-more"
+                      >
                         Know more &rarr;
                       </Link>
                     </div>
@@ -249,7 +259,10 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                         ) : null}
                       </div>
                       <button
-                        onClick={() => handleMerchBuy(fig)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMerchBuy(fig);
+                        }}
                         className="btn btn-glow pbrothers-card-btn"
                       >
                         <ShoppingCart size={14} /> Add to Cart
@@ -288,7 +301,12 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
               const availableSizes = Array.isArray(tee.sizes) ? tee.sizes.join(', ') : (tee.size || 'S, M, L, XL');
 
               return (
-                <div key={tee.id} className="card" style={{ background: '#ffffff', borderRadius: '16px', border: '1.5px solid #e2e8f0', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                <div
+                  key={tee.id}
+                  className="card"
+                  onClick={() => navigate(`/p-brothers/${tee.id}`)}
+                  style={{ background: '#ffffff', borderRadius: '16px', border: '1.5px solid #e2e8f0', overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer' }}
+                >
                   <div style={{ position: 'relative' }}>
                     <img src={tee.image || tee.img || '/images/gta6_merchandise_banner_1791059157486.jpg'} alt={tee.name} className="card-img" />
                   </div>
@@ -306,7 +324,11 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                       <span className="pbrothers-card-desc">
                         {tee.desc || tee.details}
                       </span>
-                      <Link to="/prints?category=Accessories" className="pbrothers-card-more">
+                      <Link
+                        to={`/p-brothers/${tee.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="pbrothers-card-more"
+                      >
                         Know more &rarr;
                       </Link>
                     </div>
@@ -319,7 +341,10 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                         ) : null}
                       </div>
                       <button
-                        onClick={() => handleMerchBuy(tee)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMerchBuy(tee);
+                        }}
                         className="btn btn-primary pbrothers-card-btn"
                       >
                         <ShoppingCart size={14} /> Buy Now

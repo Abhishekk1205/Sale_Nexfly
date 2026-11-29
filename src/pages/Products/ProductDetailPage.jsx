@@ -22,8 +22,10 @@ import confetti from 'canvas-confetti';
 import {
   getDroneAccessories,
   getRoboticsKits,
+  getPBrothersProducts,
   INITIAL_DRONE_ACCESSORIES,
-  INITIAL_ROBOTICS_KITS
+  INITIAL_ROBOTICS_KITS,
+  INITIAL_PBROTHERS_PRODUCTS
 } from '../../services/firebase';
 import ImageSlider from '../../components/ImageSlider/ImageSlider';
 
@@ -41,20 +43,23 @@ export default function ProductDetailPage({ onAddToCart, onOpenQuote }) {
     const fetchProduct = async () => {
       setLoading(true);
       try {
-        const [parts, kits] = await Promise.all([
+        const [parts, kits, pbro] = await Promise.all([
           getDroneAccessories(),
-          getRoboticsKits()
+          getRoboticsKits(),
+          getPBrothersProducts()
         ]);
         const combined = [
           ...parts.map((p) => ({ ...p, isKit: false })),
-          ...kits.map((k) => ({ ...k, isKit: true, category: k.kitType || 'Robotics Kit' }))
+          ...kits.map((k) => ({ ...k, isKit: true, category: k.kitType || 'Robotics Kit' })),
+          ...pbro.map((pb) => ({ ...pb, isKit: false, isPBrothers: true }))
         ];
 
         let found = combined.find((p) => p.id === id);
         if (!found) {
           const fallbackCombined = [
             ...INITIAL_DRONE_ACCESSORIES.map((p) => ({ ...p, isKit: false })),
-            ...INITIAL_ROBOTICS_KITS.map((k) => ({ ...k, isKit: true, category: k.kitType || 'Robotics Kit' }))
+            ...INITIAL_ROBOTICS_KITS.map((k) => ({ ...k, isKit: true, category: k.kitType || 'Robotics Kit' })),
+            ...INITIAL_PBROTHERS_PRODUCTS.map((pb) => ({ ...pb, isKit: false, isPBrothers: true }))
           ];
           found = fallbackCombined.find((p) => p.id === id) || fallbackCombined[0];
         }
@@ -166,7 +171,9 @@ export default function ProductDetailPage({ onAddToCart, onOpenQuote }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#64748b' }}>
             <Link to="/" style={{ color: '#64748b', textDecoration: 'none' }}>Home</Link>
             <span>/</span>
-            <Link to="/products" style={{ color: '#64748b', textDecoration: 'none' }}>Drone Parts & Robotics</Link>
+            <Link to={product.isPBrothers ? "/p-brothers" : "/products"} style={{ color: '#64748b', textDecoration: 'none' }}>
+              {product.isPBrothers ? 'P_Brothers' : 'Drone Parts & Robotics'}
+            </Link>
             <span>/</span>
             <span style={{ color: '#0a0f2e', fontWeight: 600 }}>{product.name}</span>
           </div>

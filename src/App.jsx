@@ -208,6 +208,10 @@ export default function App() {
             path="/p-brothers"
             element={<PBrothersPage onAddToCart={handleAddToCart} onOpenQuote={() => setQuoteModalOpen(true)} />}
           />
+          <Route
+            path="/p-brothers/:id"
+            element={<ProductDetailPage onAddToCart={handleAddToCart} onOpenQuote={() => setQuoteModalOpen(true)} />}
+          />
           <Route path="/gallery" element={<GalleryPage />} />
           <Route path="/services" element={<ServicesPage onOpenQuote={() => setQuoteModalOpen(true)} />} />
           <Route path="/contact" element={<ContactPage />} />
