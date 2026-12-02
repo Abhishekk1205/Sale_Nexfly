@@ -90,6 +90,12 @@ import {
   sanitizeKey
 } from '../../services/firebase';
 
+const DEFAULT_SIZE_OPTIONS = [
+  { size: '15cm', unit: 'cm', price: 649, printTime: '3h 45m', dimension: '15 × 10 × 8 cm', weight: '120g' },
+  { size: '20cm', unit: 'cm', price: 899, printTime: '6h 30m', dimension: '20 × 13 × 10 cm', weight: '240g' },
+  { size: '24cm', unit: 'cm', price: 1349, printTime: '11h 15m', dimension: '24 × 16 × 12 cm', weight: '420g' }
+];
+
 const SPEC_TEMPLATES = {
   '3D Printers': {
     specsText: [
@@ -318,13 +324,15 @@ export default function AdminPortal({ mode = 'main' }) {
     desc: '',
     size: '',
     material: '',
-    infill: '25% Strength',
+    infill: '15% Strength',
     printTime: '',
     speed: '',
     flightTime: '',
     range: '',
     specsText: '',
-    boxIncludesText: ''
+    boxIncludesText: '',
+    showSizeChart: false,
+    sizeOptions: DEFAULT_SIZE_OPTIONS
   });
 
   // Lightbox for reviewing customer uploaded photos & packaging pics
@@ -337,10 +345,32 @@ export default function AdminPortal({ mode = 'main' }) {
       : (typeof item.price === 'number' ? item.price : parseInt(String(item.price || '899').replace(/[^0-9]/g, ''), 10) || 899);
     const p6 = typeof item.price6Inch === 'number' && item.price6Inch > 0
       ? item.price6Inch
-      : (item.sizeOptions?.find((s) => s.size.includes('6'))?.price || Math.max(299, p8 - 250));
+      : (item.sizeOptions?.find((s) => s.size.includes('6') || s.size.includes('15'))?.price || Math.max(299, p8 - 250));
     const p10 = typeof item.price10Inch === 'number' && item.price10Inch > 0
       ? item.price10Inch
-      : (item.sizeOptions?.find((s) => s.size.includes('10'))?.price || (p8 + 450));
+      : (item.sizeOptions?.find((s) => s.size.includes('10') || s.size.includes('24'))?.price || (p8 + 450));
+
+    const defaultHasSizeChart = type === '3dstudio' && item.category !== 'Accessories' && item.category !== 'Others';
+    const hasSizeChart = typeof item.showSizeChart === 'boolean' ? item.showSizeChart : defaultHasSizeChart;
+    const loadedSizeOptions = Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0
+      ? item.sizeOptions.map((s) => ({
+          size: s.size || '20cm',
+          unit: s.unit || (String(s.size || '').toLowerCase().includes('inch') ? 'inch' : 'cm'),
+          price: typeof s.price === 'number' ? s.price : (parseInt(String(s.price || 0).replace(/[^0-9]/g, ''), 10) || p8),
+          printTime: s.printTime || '6h 30m',
+          dimension: s.dimension || '',
+          weight: s.weight || '180g'
+        }))
+      : [
+          { size: '15cm', unit: 'cm', price: p6, printTime: '3h 45m', dimension: '15 × 10 × 8 cm', weight: '120g' },
+          { size: '20cm', unit: 'cm', price: p8, printTime: '6h 30m', dimension: '20 × 13 × 10 cm', weight: '240g' },
+          { size: '24cm', unit: 'cm', price: p10, printTime: '11h 15m', dimension: '24 × 16 × 12 cm', weight: '420g' }
+        ];
+
+    const isLitho = item.category?.toLowerCase().includes('litho') || item.name?.toLowerCase().includes('litho');
+    const resolvedInfill = item.infill && item.infill !== '25% Strength'
+      ? item.infill
+      : (isLitho ? '100% Solid Optical Infill' : '15% Strength');
 
     setEditProductForm({
       productId: item.productId || item.id || '',
@@ -356,15 +386,17 @@ export default function AdminPortal({ mode = 'main' }) {
       quantity: typeof item.quantity === 'number' ? item.quantity : 20,
       desc: item.desc || '',
       size: item.size || '20cm',
-      material: item.material || ((item.category?.toLowerCase().includes('litho') || item.name?.toLowerCase().includes('litho')) ? 'FDM Translucent PLA Optical Lithophane' : 'FDM Precision Tough PLA'),
-      infill: (item.category?.toLowerCase().includes('litho') || item.name?.toLowerCase().includes('litho')) ? '100% Solid Optical Infill' : '25% Strength',
+      material: item.material || (isLitho ? 'FDM Translucent PLA Optical Lithophane' : 'FDM Precision Tough PLA'),
+      infill: resolvedInfill,
       printTime: item.printTime || '6h 30m',
       speed: item.speed || '',
       flightTime: item.flightTime || '',
       makerWorldUrl: item.makerWorldUrl || '',
       range: item.range || '',
       specsText: Array.isArray(item.specs) ? item.specs.map((s) => `${s.label}: ${s.val}`).join('\n') : '',
-      boxIncludesText: Array.isArray(item.boxIncludes) ? item.boxIncludes.join('\n') : ''
+      boxIncludesText: Array.isArray(item.boxIncludes) ? item.boxIncludes.join('\n') : '',
+      showSizeChart,
+      sizeOptions: loadedSizeOptions
     });
     setEditProductModalOpen(true);
   };
@@ -381,15 +413,25 @@ export default function AdminPortal({ mode = 'main' }) {
       ? editProductForm.quantity
       : parseInt(String(editProductForm.quantity).replace(/[^0-9]/g, ''), 10) || 0;
 
-    const p6 = parseInt(String(editProductForm.price6Inch).replace(/[^0-9]/g, ''), 10) || Math.max(299, numPrice - 250);
-    const p8 = parseInt(String(editProductForm.price8Inch).replace(/[^0-9]/g, ''), 10) || numPrice;
-    const p10 = parseInt(String(editProductForm.price10Inch).replace(/[^0-9]/g, ''), 10) || (numPrice + 450);
-
     const updatedProductId = editProductForm.productId && editProductForm.productId.trim()
       ? editProductForm.productId.trim()
       : (item.productId || item.id);
 
-    const hasSizeChart = type === '3dstudio' && editProductForm.category !== 'Accessories' && editProductForm.category !== 'Others';
+    const hasSizeChart = Boolean(editProductForm.showSizeChart);
+    const cleanedSizeOptions = hasSizeChart && Array.isArray(editProductForm.sizeOptions) && editProductForm.sizeOptions.length > 0
+      ? editProductForm.sizeOptions.map((opt) => ({
+          size: String(opt.size || '20cm').trim(),
+          unit: opt.unit || 'cm',
+          price: typeof opt.price === 'number' ? opt.price : (parseInt(String(opt.price || 0).replace(/[^0-9]/g, ''), 10) || numPrice || 899),
+          printTime: String(opt.printTime || '6h 30m').trim(),
+          dimension: String(opt.dimension || '').trim(),
+          weight: String(opt.weight || '180g').trim()
+        }))
+      : undefined;
+
+    const p6 = cleanedSizeOptions?.[0]?.price || parseInt(String(editProductForm.price6Inch).replace(/[^0-9]/g, ''), 10) || Math.max(299, numPrice - 250);
+    const p8 = cleanedSizeOptions?.[Math.min(1, (cleanedSizeOptions?.length || 1) - 1)]?.price || parseInt(String(editProductForm.price8Inch).replace(/[^0-9]/g, ''), 10) || numPrice;
+    const p10 = cleanedSizeOptions?.[Math.min(2, (cleanedSizeOptions?.length || 1) - 1)]?.price || parseInt(String(editProductForm.price10Inch).replace(/[^0-9]/g, ''), 10) || (numPrice + 450);
 
     const parsedSpecs = (editProductForm.specsText || '')
       .split('\n')
@@ -416,6 +458,7 @@ export default function AdminPortal({ mode = 'main' }) {
       category: editProductForm.category,
       brand: editProductForm.brand,
       makerWorldUrl: editProductForm.makerWorldUrl || '',
+      showSizeChart: hasSizeChart,
       price: hasSizeChart ? p8 : numPrice,
       price15cm: p6,
       price20cm: p8,
@@ -423,19 +466,15 @@ export default function AdminPortal({ mode = 'main' }) {
       price6Inch: p6,
       price8Inch: p8,
       price10Inch: p10,
-      sizes: hasSizeChart ? ["15cm", "20cm", "24cm"] : ["Standard"],
-      sizeOptions: hasSizeChart ? [
-        { size: "15cm", price: p6, printTime: "3h 45m", weight: "120g" },
-        { size: "20cm", price: p8, printTime: "6h 30m", weight: "240g" },
-        { size: "24cm", price: p10, printTime: "11h 15m", weight: "420g" }
-      ] : undefined,
+      sizes: hasSizeChart && cleanedSizeOptions ? cleanedSizeOptions.map((s) => s.size) : ["Standard"],
+      sizeOptions: cleanedSizeOptions,
       quantity: numQty,
       desc: editProductForm.desc,
       specs: (type === 'drone' || type === 'robotics') ? parsedSpecs : item.specs,
       boxIncludes: (type === 'drone' || type === 'robotics') ? parsedBoxIncludes : item.boxIncludes,
-      size: hasSizeChart ? (editProductForm.size || '20cm') : 'Standard',
+      size: hasSizeChart && cleanedSizeOptions ? cleanedSizeOptions[0].size : 'Standard',
       material: editProductForm.material,
-      infill: '25% Strength',
+      infill: editProductForm.infill || '15% Strength',
       printTime: editProductForm.printTime,
       speed: editProductForm.speed,
       flightTime: editProductForm.flightTime,
@@ -584,7 +623,10 @@ export default function AdminPortal({ mode = 'main' }) {
       range: '',
       specsText: '',
       boxIncludesText: '',
-      showOnMain: false
+      showOnMain: false,
+      infill: '15% Strength',
+      showSizeChart: type === '3dstudio',
+      sizeOptions: DEFAULT_SIZE_OPTIONS
     });
     setShowAddModal(true);
   };
@@ -825,6 +867,26 @@ export default function AdminPortal({ mode = 'main' }) {
     }
   };
 
+  const handleToggleCodCollected = async (ord) => {
+    setActionLoading(true);
+    try {
+      const nextCollected = !ord.codCollected;
+      const updates = {
+        codCollected: nextCollected,
+        paymentStatus: nextCollected
+          ? `10% Advance + 90% COD Collected (Full Paid ₹${(ord.totalAmount || 0).toLocaleString('en-IN')})`
+          : `10% Advance Paid (₹${(ord.advancePaid || 0).toLocaleString('en-IN')}) — 90% COD Due (₹${(ord.codRemaining || 0).toLocaleString('en-IN')})`
+      };
+      await updateOrderData(ord.id, updates);
+      setOrders((prev) => prev.map((o) => (o.id === ord.id ? { ...o, ...updates } : o)));
+      showToast(nextCollected ? `💵 Marked remaining COD as Collected for #${ord.id}!` : `Marked COD as Pending for #${ord.id}.`);
+    } catch (err) {
+      showToast(`❌ Error updating COD status: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const getWhatsAppOrderUrl = (ord) => {
     let rawPhone = ord.customer?.phone || '';
     if (!rawPhone && typeof ord.deliveryAddress === 'string') {
@@ -906,13 +968,13 @@ export default function AdminPortal({ mode = 'main' }) {
         price6Inch: p6,
         price8Inch: p8,
         price10Inch: p10,
-        sizes: ["6 inch", "8 inch", "10 inch"],
-        sizeOptions: [
-          { size: "6 inch (150mm)", price: p6, printTime: "3h 45m", weight: "120g" },
-          { size: "8 inch (200mm)", price: p8, printTime: "6h 30m", weight: "240g" },
-          { size: "10 inch (250mm)", price: p10, printTime: "11h 15m", weight: "420g" }
+        sizes: Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0 ? item.sizeOptions.map((s) => s.size) : ["15cm", "20cm", "24cm"],
+        sizeOptions: Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0 ? item.sizeOptions : [
+          { size: "15cm", unit: "cm", price: p6, printTime: "3h 45m", dimension: "15 × 10 × 8 cm", weight: "120g" },
+          { size: "20cm", unit: "cm", price: p8, printTime: "6h 30m", dimension: "20 × 13 × 10 cm", weight: "240g" },
+          { size: "24cm", unit: "cm", price: p10, printTime: "11h 15m", dimension: "24 × 16 × 12 cm", weight: "420g" }
         ],
-        infill: "25% Strength"
+        infill: item.infill || '15% Strength'
       };
 
       await save3DStudioItem(updated);
@@ -1108,20 +1170,33 @@ export default function AdminPortal({ mode = 'main' }) {
 
     const customProductId = newItemForm.productId && newItemForm.productId.trim() ? newItemForm.productId.trim() : null;
 
+    const hasCustomSizeChart = Boolean(newItemForm.showSizeChart);
+    const cleanedAddSizeOptions = hasCustomSizeChart && Array.isArray(newItemForm.sizeOptions) && newItemForm.sizeOptions.length > 0
+      ? newItemForm.sizeOptions.map((opt) => ({
+          size: String(opt.size || '20cm').trim(),
+          unit: opt.unit || 'cm',
+          price: typeof opt.price === 'number' ? opt.price : (parseInt(String(opt.price || 0).replace(/[^0-9]/g, ''), 10) || priceVal || 899),
+          printTime: String(opt.printTime || '6h 30m').trim(),
+          dimension: String(opt.dimension || '').trim(),
+          weight: String(opt.weight || '180g').trim()
+        }))
+      : undefined;
+
     try {
       if (modalType === '3dstudio') {
-        const p8 = priceVal || 899;
-        const p6 = Math.max(299, p8 - 250);
-        const p10 = p8 + 450;
+        const p8 = cleanedAddSizeOptions?.[Math.min(1, (cleanedAddSizeOptions?.length || 1) - 1)]?.price || priceVal || 899;
+        const p6 = cleanedAddSizeOptions?.[0]?.price || Math.max(299, p8 - 250);
+        const p10 = cleanedAddSizeOptions?.[Math.min(2, (cleanedAddSizeOptions?.length || 1) - 1)]?.price || (p8 + 450);
         const docId = customProductId ? safeSanitizeKey(customProductId).toLowerCase() : `3d-${Date.now()}`;
         const pId = customProductId || docId;
         const cat = cleanedPayload.category || 'Anime Characters';
-        const hasSizeChart = cat !== 'Accessories' && cat !== 'Others';
+        const hasSizeChart = typeof newItemForm.showSizeChart === 'boolean' ? newItemForm.showSizeChart : (cat !== 'Accessories' && cat !== 'Others');
 
         const created = await save3DStudioItem({
           ...cleanedPayload,
           id: docId,
           productId: pId,
+          showSizeChart: hasSizeChart,
           price: hasSizeChart ? p8 : (priceVal || 499),
           price15cm: p6,
           price20cm: p8,
@@ -1129,14 +1204,10 @@ export default function AdminPortal({ mode = 'main' }) {
           price6Inch: p6,
           price8Inch: p8,
           price10Inch: p10,
-          size: hasSizeChart ? (cleanedPayload.size || "20cm") : "Standard",
-          sizes: hasSizeChart ? ["15cm", "20cm", "24cm"] : ["Standard"],
-          sizeOptions: hasSizeChart ? [
-            { size: "15cm", price: p6, printTime: "3h 45m", weight: "120g" },
-            { size: "20cm", price: p8, printTime: "6h 30m", weight: "240g" },
-            { size: "24cm", price: p10, printTime: "11h 15m", weight: "420g" }
-          ] : undefined,
-          infill: "25% Strength"
+          size: hasSizeChart && cleanedAddSizeOptions ? cleanedAddSizeOptions[0].size : "Standard",
+          sizes: hasSizeChart && cleanedAddSizeOptions ? cleanedAddSizeOptions.map((s) => s.size) : ["Standard"],
+          sizeOptions: hasSizeChart ? cleanedAddSizeOptions : undefined,
+          infill: newItemForm.infill || (cat.toLowerCase().includes('litho') ? '100% Solid Optical Infill' : '15% Strength')
         });
         setThreeDItems((prev) => [created, ...prev]);
         showToast(`🎉 Added "${created.name}" (ID: ${pId}) to 3DStudio catalog with ${finalImages.length} photos!`);
@@ -1159,6 +1230,10 @@ export default function AdminPortal({ mode = 'main' }) {
           ...cleanedPayload,
           id: docId,
           productId: pId,
+          showSizeChart: hasCustomSizeChart,
+          sizeOptions: cleanedAddSizeOptions,
+          sizes: hasCustomSizeChart && cleanedAddSizeOptions ? cleanedAddSizeOptions.map((s) => s.size) : undefined,
+          infill: newItemForm.infill || '15% Strength',
           specs: parsedSpecs.length > 0 ? parsedSpecs : undefined,
           boxIncludes: parsedBox.length > 0 ? parsedBox : undefined
         });
@@ -2060,9 +2135,44 @@ export default function AdminPortal({ mode = 'main' }) {
                             {/* Payment & BlueDart Tracking */}
                             <div>
                               <div className="admin-order-section-lbl">Payment &amp; BlueDart Tracking</div>
-                              <div style={{ fontSize: '0.82rem', color: '#10b981', fontWeight: 700 }}>
+                              <div style={{ fontSize: '0.82rem', color: ord.codRemaining > 0 && !ord.codCollected ? '#fbbf24' : '#10b981', fontWeight: 700 }}>
                                 {ord.paymentStatus || 'Paid Online'}
                               </div>
+
+                              {/* COD 10% Advance + 90% Remaining Admin Control */}
+                              {(ord.codRemaining > 0 || (ord.paymentMethod || '').toLowerCase().includes('cod')) && (
+                                <div style={{ marginTop: '0.45rem', background: ord.codCollected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)', border: `1px solid ${ord.codCollected ? 'rgba(16, 185, 129, 0.4)' : 'rgba(245, 158, 11, 0.4)'}`, borderRadius: '8px', padding: '0.5rem' }}>
+                                  <div style={{ fontSize: '0.74rem', fontWeight: 800, color: ord.codCollected ? '#34d399' : '#fbbf24', marginBottom: '3px' }}>
+                                    💵 Cash on Delivery (10% Adv + 90% COD)
+                                  </div>
+                                  <div style={{ fontSize: '0.73rem', color: '#e2e8f0', display: 'flex', justifyContent: 'space-between' }}>
+                                    <span>10% Advance Paid:</span>
+                                    <strong>₹{(ord.advancePaid || Math.round(amount * 0.10)).toLocaleString('en-IN')}</strong>
+                                  </div>
+                                  <div style={{ fontSize: '0.73rem', color: ord.codCollected ? '#34d399' : '#fde68a', display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                                    <span>90% COD {ord.codCollected ? 'Collected' : 'Due'}:</span>
+                                    <strong>₹{(ord.codRemaining || Math.max(0, amount - Math.round(amount * 0.10))).toLocaleString('en-IN')}</strong>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleCodCollected(ord)}
+                                    disabled={actionLoading}
+                                    style={{
+                                      width: '100%',
+                                      padding: '4px 8px',
+                                      borderRadius: '5px',
+                                      border: 'none',
+                                      background: ord.codCollected ? '#10b981' : '#f59e0b',
+                                      color: '#000',
+                                      fontSize: '0.72rem',
+                                      fontWeight: 800,
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    {ord.codCollected ? '✓ Remaining COD Collected' : 'Mark 90% COD Collected'}
+                                  </button>
+                                </div>
+                              )}
                               <div style={{ marginTop: '0.45rem', background: 'rgba(37, 99, 235, 0.12)', border: '1px solid rgba(59, 130, 246, 0.35)', borderRadius: '8px', padding: '0.5rem' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
                                   <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#60a5fa', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -3115,13 +3225,19 @@ export default function AdminPortal({ mode = 'main' }) {
                               />
                             </div>
                             <div>
-                              <label style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Density</label>
+                              <label style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Density (Editable)</label>
                               <input
                                 type="text"
-                                disabled
                                 className="admin-input-field"
-                                style={{ padding: '0.35rem', fontSize: '0.8rem', opacity: 0.7 }}
-                                value="25% Strength"
+                                style={{ padding: '0.35rem', fontSize: '0.8rem' }}
+                                value={item.infill || '15% Strength'}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setThreeDItems((prev) =>
+                                    prev.map((i) => (i.id === item.id ? { ...i, infill: val } : i))
+                                  );
+                                }}
+                                placeholder="e.g. 15% Strength"
                               />
                             </div>
                           </div>
@@ -4278,29 +4394,122 @@ export default function AdminPortal({ mode = 'main' }) {
                 </span>
               </div>
 
-              {/* Size for 3D Studio (Only for categories with size chart) */}
-              {modalType === '3dstudio' && (
-                newItemForm.category === 'Accessories' || newItemForm.category === 'Others' ? (
-                  <div>
-                    <label className="form-field-label" style={{ color: '#cbd5e1' }}>Product Size & Price Rule</label>
-                    <div style={{ fontSize: '0.82rem', color: '#10b981', padding: '0.55rem 0.85rem', background: 'rgba(16,185,129,0.1)', borderRadius: '6px', border: '1px solid rgba(16,185,129,0.2)' }}>
-                      ✓ Fixed Price Product — Standard verified dimensions (No size chart variation)
+              {/* Admin Size Chart Visibility & Dynamic Sizes Builder (Available for All Products) */}
+              {modalType !== 'home' && (
+                <div style={{ background: 'rgba(0,200,255,0.06)', border: '1px solid rgba(0,200,255,0.22)', padding: '0.85rem', borderRadius: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: newItemForm.showSizeChart ? '0.75rem' : 0 }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#fff', fontSize: '0.84rem', fontWeight: 800, cursor: 'pointer', margin: 0 }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(newItemForm.showSizeChart)}
+                        onChange={(e) => setNewItemForm((prev) => ({ ...prev, showSizeChart: e.target.checked }))}
+                        style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                      />
+                      <span>Enable Size Chart Selection for Customers</span>
+                    </label>
+                    {newItemForm.showSizeChart && (
+                      <button
+                        type="button"
+                        onClick={() => setNewItemForm((prev) => ({
+                          ...prev,
+                          sizeOptions: [...(prev.sizeOptions || []), { size: '30cm', unit: 'cm', price: 1499, printTime: '12h 00m', dimension: '30 × 20 × 15 cm', weight: '500g' }]
+                        }))}
+                        style={{ padding: '3px 9px', borderRadius: '6px', border: '1px solid var(--neon)', background: 'rgba(0,200,255,0.14)', color: 'var(--neon)', fontSize: '0.74rem', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        + Add Size
+                      </button>
+                    )}
+                  </div>
+
+                  {newItemForm.showSizeChart && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      {(newItemForm.sizeOptions || []).map((opt, sIdx) => (
+                        <div key={sIdx} style={{ display: 'grid', gridTemplateColumns: '1fr 0.7fr 0.9fr 1fr 1.2fr auto', gap: '0.4rem', alignItems: 'center', background: 'rgba(15,23,42,0.7)', padding: '0.45rem', borderRadius: '8px' }}>
+                          <input
+                            type="text"
+                            placeholder="Size (15cm)"
+                            value={opt.size}
+                            onChange={(e) => {
+                              const next = [...newItemForm.sizeOptions];
+                              next[sIdx] = { ...next[sIdx], size: e.target.value };
+                              setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
+                            }}
+                            style={{ padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                          />
+                          <select
+                            value={opt.unit || 'cm'}
+                            onChange={(e) => {
+                              const u = e.target.value;
+                              const next = [...newItemForm.sizeOptions];
+                              const num = String(next[sIdx].size || '').replace(/[^0-9.]/g, '');
+                              next[sIdx] = { ...next[sIdx], unit: u, size: num ? `${num}${u === 'inch' ? ' inch' : 'cm'}` : next[sIdx].size };
+                              setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
+                            }}
+                            style={{ padding: '4px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                          >
+                            <option value="cm">cm</option>
+                            <option value="inch">inch</option>
+                          </select>
+                          <input
+                            type="number"
+                            placeholder="Price ₹"
+                            value={opt.price}
+                            onChange={(e) => {
+                              const next = [...newItemForm.sizeOptions];
+                              next[sIdx] = { ...next[sIdx], price: parseInt(e.target.value, 10) || 0 };
+                              setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
+                            }}
+                            style={{ padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                          />
+                          <input
+                            type="text"
+                            placeholder="Print Time"
+                            value={opt.printTime}
+                            onChange={(e) => {
+                              const next = [...newItemForm.sizeOptions];
+                              next[sIdx] = { ...next[sIdx], printTime: e.target.value };
+                              setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
+                            }}
+                            style={{ padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                          />
+                          <input
+                            type="text"
+                            placeholder="Dimensions"
+                            value={opt.dimension || ''}
+                            onChange={(e) => {
+                              const next = [...newItemForm.sizeOptions];
+                              next[sIdx] = { ...next[sIdx], dimension: e.target.value };
+                              setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
+                            }}
+                            style={{ padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = newItemForm.sizeOptions.filter((_, i) => i !== sIdx);
+                              setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
+                            }}
+                            style={{ background: 'rgba(239,68,68,0.2)', border: 'none', color: '#f87171', borderRadius: '4px', padding: '4px 7px', cursor: 'pointer', fontSize: '0.75rem' }}
+                            title="Remove size"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  </div>
-                ) : (
-                  <div>
-                    <label className="form-field-label" style={{ color: '#cbd5e1' }}>Default Print Size *</label>
-                    <select
+                  )}
+
+                  <div style={{ marginTop: '0.65rem' }}>
+                    <label className="form-field-label" style={{ color: '#cbd5e1', fontSize: '0.75rem' }}>Core Density / Infill (Default: 15% Strength)</label>
+                    <input
+                      type="text"
                       className="profile-input"
-                      value={newItemForm.size || '20cm'}
-                      onChange={(e) => setNewItemForm({ ...newItemForm, size: e.target.value })}
-                    >
-                      <option value="15cm">15cm (Compact)</option>
-                      <option value="20cm">20cm (Standard)</option>
-                      <option value="24cm">24cm (Large Scale)</option>
-                    </select>
+                      value={newItemForm.infill || '15% Strength'}
+                      onChange={(e) => setNewItemForm((prev) => ({ ...prev, infill: e.target.value }))}
+                      placeholder="e.g. 15% Strength or 100% Solid Optical Infill"
+                    />
                   </div>
-                )
+                </div>
               )}
 
               {/* Type for UAV */}
@@ -4963,97 +5172,137 @@ export default function AdminPortal({ mode = 'main' }) {
                     />
                   </div>
                 </div>
-              ) : (editingProductTarget.type === '3dstudio' && (editProductForm.category === 'Accessories' || editProductForm.category === 'Others')) ? (
-                <div style={{ background: 'rgba(16, 185, 129, 0.06)', border: '1.5px solid rgba(16, 185, 129, 0.25)', borderRadius: '10px', padding: '0.85rem', marginBottom: '0.9rem' }}>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#10b981', marginBottom: '0.55rem' }}>
-                    💰 Fixed Price Product (No size chart variation):
+              ) : (
+                <div style={{ background: 'rgba(0, 200, 255, 0.05)', border: '1.5px solid rgba(0, 200, 255, 0.25)', borderRadius: '10px', padding: '0.85rem', marginBottom: '0.9rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.65rem' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#fff', fontSize: '0.84rem', fontWeight: 800, cursor: 'pointer', margin: 0 }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editProductForm.showSizeChart)}
+                        onChange={(e) => setEditProductForm((prev) => ({ ...prev, showSizeChart: e.target.checked }))}
+                        style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                      />
+                      <span>Enable Size Chart Selection for Customers</span>
+                    </label>
+                    {editProductForm.showSizeChart && (
+                      <button
+                        type="button"
+                        onClick={() => setEditProductForm((prev) => ({
+                          ...prev,
+                          sizeOptions: [...(prev.sizeOptions || []), { size: '30cm', unit: 'cm', price: 1499, printTime: '12h 00m', dimension: '30 × 20 × 15 cm', weight: '500g' }]
+                        }))}
+                        style={{ padding: '3px 9px', borderRadius: '6px', border: '1px solid var(--neon)', background: 'rgba(0,200,255,0.14)', color: 'var(--neon)', fontSize: '0.74rem', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        + Add Size
+                      </button>
+                    )}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                    <div className="admin-input-group">
+
+                  {editProductForm.showSizeChart ? (
+                    <div style={{ marginBottom: '0.75rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.7fr 0.9fr 1fr 1.2fr auto', gap: '0.4rem', fontSize: '0.68rem', color: '#94a3b8', fontWeight: 700, marginBottom: '4px', padding: '0 4px' }}>
+                        <span>Size</span>
+                        <span>Unit</span>
+                        <span>Price (₹)</span>
+                        <span>Print Time</span>
+                        <span>Dimensions</span>
+                        <span></span>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                        {(editProductForm.sizeOptions || []).map((opt, sIdx) => (
+                          <div key={sIdx} style={{ display: 'grid', gridTemplateColumns: '1fr 0.7fr 0.9fr 1fr 1.2fr auto', gap: '0.4rem', alignItems: 'center', background: 'rgba(15,23,42,0.7)', padding: '0.4rem', borderRadius: '8px' }}>
+                            <input
+                              type="text"
+                              className="admin-input-field"
+                              style={{ padding: '4px 6px', fontSize: '0.78rem' }}
+                              value={opt.size}
+                              onChange={(e) => {
+                                const next = [...editProductForm.sizeOptions];
+                                next[sIdx] = { ...next[sIdx], size: e.target.value };
+                                setEditProductForm((prev) => ({ ...prev, sizeOptions: next }));
+                              }}
+                              placeholder="15cm"
+                            />
+                            <select
+                              className="admin-input-field"
+                              style={{ padding: '4px', fontSize: '0.78rem' }}
+                              value={opt.unit || 'cm'}
+                              onChange={(e) => {
+                                const u = e.target.value;
+                                const next = [...editProductForm.sizeOptions];
+                                const num = String(next[sIdx].size || '').replace(/[^0-9.]/g, '');
+                                next[sIdx] = { ...next[sIdx], unit: u, size: num ? `${num}${u === 'inch' ? ' inch' : 'cm'}` : next[sIdx].size };
+                                setEditProductForm((prev) => ({ ...prev, sizeOptions: next }));
+                              }}
+                            >
+                              <option value="cm">cm</option>
+                              <option value="inch">inch</option>
+                            </select>
+                            <input
+                              type="number"
+                              className="admin-input-field"
+                              style={{ padding: '4px 6px', fontSize: '0.78rem' }}
+                              value={opt.price}
+                              onChange={(e) => {
+                                const next = [...editProductForm.sizeOptions];
+                                next[sIdx] = { ...next[sIdx], price: parseInt(e.target.value, 10) || 0 };
+                                setEditProductForm((prev) => ({ ...prev, sizeOptions: next }));
+                              }}
+                            />
+                            <input
+                              type="text"
+                              className="admin-input-field"
+                              style={{ padding: '4px 6px', fontSize: '0.78rem' }}
+                              value={opt.printTime}
+                              onChange={(e) => {
+                                const next = [...editProductForm.sizeOptions];
+                                next[sIdx] = { ...next[sIdx], printTime: e.target.value };
+                                setEditProductForm((prev) => ({ ...prev, sizeOptions: next }));
+                              }}
+                              placeholder="6h 30m"
+                            />
+                            <input
+                              type="text"
+                              className="admin-input-field"
+                              style={{ padding: '4px 6px', fontSize: '0.78rem' }}
+                              value={opt.dimension || ''}
+                              onChange={(e) => {
+                                const next = [...editProductForm.sizeOptions];
+                                next[sIdx] = { ...next[sIdx], dimension: e.target.value };
+                                setEditProductForm((prev) => ({ ...prev, sizeOptions: next }));
+                              }}
+                              placeholder="20×13×10 cm"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = editProductForm.sizeOptions.filter((_, i) => i !== sIdx);
+                                setEditProductForm((prev) => ({ ...prev, sizeOptions: next }));
+                              }}
+                              style={{ background: 'rgba(239,68,68,0.2)', border: 'none', color: '#f87171', borderRadius: '4px', padding: '5px 8px', cursor: 'pointer', fontSize: '0.75rem' }}
+                              title="Remove size"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="admin-input-group" style={{ marginBottom: '0.65rem' }}>
                       <label style={{ fontSize: '0.75rem' }}>Fixed Product Price (₹) *</label>
                       <input
                         type="number"
                         required
                         className="admin-input-field"
                         value={editProductForm.price}
-                        onChange={(e) => setEditProductForm((prev) => ({ ...prev, price: e.target.value, price8Inch: e.target.value }))}
+                        onChange={(e) => setEditProductForm((prev) => ({ ...prev, price: e.target.value }))}
                       />
                     </div>
-                    <div className="admin-input-group">
-                      <label style={{ fontSize: '0.75rem' }}>Stock / In-Stock Units *</label>
-                      <input
-                        type="number"
-                        required
-                        className="admin-input-field"
-                        value={editProductForm.quantity}
-                        onChange={(e) => setEditProductForm((prev) => ({ ...prev, quantity: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : editingProductTarget.type === '3dstudio' ? (
-                <div style={{ background: 'rgba(0, 200, 255, 0.06)', border: '1.5px solid rgba(0, 200, 255, 0.25)', borderRadius: '10px', padding: '0.85rem', marginBottom: '0.9rem' }}>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--neon)', marginBottom: '0.55rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
-                    <span>💰 Separate Prices per Model Size (15cm / 20cm / 24cm):</span>
-                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Metric Scale (No inch)</span>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.65rem', marginBottom: '0.65rem' }}>
-                    <div className="admin-input-group">
-                      <label style={{ fontSize: '0.75rem', color: '#38bdf8' }}>15cm Scale ₹ *</label>
-                      <input
-                        type="number"
-                        required
-                        className="admin-input-field"
-                        value={editProductForm.price6Inch}
-                        onChange={(e) => setEditProductForm((prev) => ({ ...prev, price6Inch: e.target.value }))}
-                      />
-                    </div>
-                    <div className="admin-input-group">
-                      <label style={{ fontSize: '0.75rem', color: '#38bdf8' }}>20cm Scale ₹ *</label>
-                      <input
-                        type="number"
-                        required
-                        className="admin-input-field"
-                        value={editProductForm.price8Inch}
-                        onChange={(e) => setEditProductForm((prev) => ({ ...prev, price8Inch: e.target.value, price: e.target.value }))}
-                      />
-                    </div>
-                    <div className="admin-input-group">
-                      <label style={{ fontSize: '0.75rem', color: '#38bdf8' }}>24cm Scale ₹ *</label>
-                      <input
-                        type="number"
-                        required
-                        className="admin-input-field"
-                        value={editProductForm.price10Inch}
-                        onChange={(e) => setEditProductForm((prev) => ({ ...prev, price10Inch: e.target.value }))}
-                      />
-                    </div>
-                  </div>
+                  )}
+
                   <div className="admin-input-group">
                     <label style={{ fontSize: '0.75rem' }}>Stock / In-Stock Units *</label>
-                    <input
-                      type="number"
-                      required
-                      className="admin-input-field"
-                      value={editProductForm.quantity}
-                      onChange={(e) => setEditProductForm((prev) => ({ ...prev, quantity: e.target.value }))}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
-                  <div className="admin-input-group">
-                    <label>Price (₹) *</label>
-                    <input
-                      type="number"
-                      required
-                      className="admin-input-field"
-                      value={editProductForm.price}
-                      onChange={(e) => setEditProductForm((prev) => ({ ...prev, price: e.target.value }))}
-                    />
-                  </div>
-                  <div className="admin-input-group">
-                    <label>Stock / In-Stock Units *</label>
                     <input
                       type="number"
                       required
@@ -5150,13 +5399,13 @@ export default function AdminPortal({ mode = 'main' }) {
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.65rem', marginBottom: '0.65rem' }}>
                     <div className="admin-input-group">
-                      <label style={{ fontSize: '0.75rem' }}>Core Infill / Density (100% Lithophane, 25% All Others)</label>
+                      <label style={{ fontSize: '0.75rem' }}>Core Infill / Density (Editable — Default: 15% Strength)</label>
                       <input
                         type="text"
-                        disabled
                         className="admin-input-field"
-                        style={{ opacity: 0.8 }}
-                        value={(editProductForm.category?.toLowerCase().includes('litho') || editProductForm.name?.toLowerCase().includes('litho')) ? '100% Solid Optical Infill' : '25% Strength'}
+                        value={editProductForm.infill || '15% Strength'}
+                        onChange={(e) => setEditProductForm((prev) => ({ ...prev, infill: e.target.value }))}
+                        placeholder="e.g. 15% Strength, 20% Strength, 100% Solid Optical Infill"
                       />
                     </div>
                   </div>

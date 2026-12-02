@@ -30,6 +30,7 @@ export default function CartDrawer({
   onOpenAuth
 }) {
   const [checkoutStep, setCheckoutStep] = useState('cart'); // 'cart' | 'checkout'
+  const [paymentMethod, setPaymentMethod] = useState('online'); // 'online' | 'cod_10'
   const [selectedAddress, setSelectedAddress] = useState(null);
   const [useCustomAddress, setUseCustomAddress] = useState(false);
   const [recipientName, setRecipientName] = useState(user?.name || user?.fullName || '');
@@ -90,6 +91,8 @@ export default function CartDrawer({
   const deliveryFee = cart.length > 0 ? (isFreeDelivery ? 0 : 169) : 0;
   const gstAmount = Math.round((subtotal + deliveryFee) * 0.18);
   const totalAmount = subtotal + deliveryFee + gstAmount;
+  const advanceAmount = paymentMethod === 'cod_10' ? Math.round(totalAmount * 0.10) : totalAmount;
+  const codRemaining = paymentMethod === 'cod_10' ? Math.max(0, totalAmount - advanceAmount) : 0;
 
   const handleCheckout = async () => {
     if (cart.length === 0) return;
@@ -213,7 +216,13 @@ export default function CartDrawer({
       gstRate: '18%',
       tax: gstAmount,
       totalAmount: totalAmount,
-      paymentStatus: 'Paid Online (UPI / Card)',
+      paymentMethod: paymentMethod === 'cod_10' ? 'COD (10% Advance + 90% COD)' : 'Online (100% Paid)',
+      paymentStatus: paymentMethod === 'cod_10'
+        ? `10% Advance Paid (₹${advanceAmount.toLocaleString('en-IN')}) — 90% COD Due (₹${codRemaining.toLocaleString('en-IN')})`
+        : 'Paid Online (100% UPI / Card)',
+      advancePaid: advanceAmount,
+      codRemaining: codRemaining,
+      codCollected: false,
       status: 'Succeeded',
       statusLabel: 'Payment Confirmed & In Assembly',
       statusDesc: 'Order confirmed for BlueDart Express Shipping.',
@@ -350,13 +359,25 @@ export default function CartDrawer({
                   <span>+₹{(orderSuccess.gstAmount ?? 0).toLocaleString('en-IN')}</span>
                 </div>
                 <div style={{ marginBottom: '0.4rem', display: 'flex', justifyContent: 'space-between', paddingTop: '4px', borderTop: '1px dashed #cbd5e1' }}>
-                  <span style={{ color: '#0f172a', fontWeight: 800 }}>Total Paid:</span>
+                  <span style={{ color: '#0f172a', fontWeight: 800 }}>Total Bill Amount:</span>
                   <strong style={{ color: '#0f172a', fontSize: '1rem', fontWeight: 900 }}>₹{orderSuccess.totalAmount.toLocaleString('en-IN')}</strong>
                 </div>
+                {orderSuccess.codRemaining > 0 && (
+                  <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '6px', padding: '0.45rem 0.65rem', marginBottom: '0.45rem', fontSize: '0.8rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803d', fontWeight: 700 }}>
+                      <span>10% Advance Paid Online:</span>
+                      <span>₹{(orderSuccess.advancePaid || 0).toLocaleString('en-IN')}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#b45309', fontWeight: 800, marginTop: '2px' }}>
+                      <span>Remaining Cash on Delivery (90%):</span>
+                      <span>₹{(orderSuccess.codRemaining || 0).toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+                )}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.8rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.8rem', flexWrap: 'wrap', gap: '4px' }}>
                 <span><strong>Tracking ID:</strong> {orderSuccess.trackingNumber}</span>
-                <span><strong>Payment:</strong> UPI / Card Online</span>
+                <span><strong>Mode:</strong> {orderSuccess.paymentMethod || 'UPI / Card Online'}</span>
               </div>
             </div>
             <button
@@ -804,6 +825,77 @@ export default function CartDrawer({
                   </div>
                 </div>
               </div>
+
+              {/* 3. Payment Method: 100% Online vs Cash on Delivery (10% Advance + 90% COD) */}
+              <div style={{ background: '#f8fafc', border: '1.5px solid #cbd5e1', borderRadius: '12px', padding: '0.9rem', marginTop: '0.9rem' }}>
+                <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--navy)', marginBottom: '0.6rem' }}>
+                  Select Payment Option
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  <label
+                    onClick={() => setPaymentMethod('online')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.6rem',
+                      padding: '0.7rem',
+                      borderRadius: '10px',
+                      border: paymentMethod === 'online' ? '2px solid #0284c7' : '1.5px solid #e2e8f0',
+                      background: paymentMethod === 'online' ? '#f0f9ff' : '#ffffff',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="cartPaymentMethod"
+                      checked={paymentMethod === 'online'}
+                      onChange={() => setPaymentMethod('online')}
+                      style={{ marginTop: '3px', accentColor: '#0284c7' }}
+                    />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '0.84rem', color: '#0f172a' }}>
+                        <span>💳 Pay 100% Online (UPI / Card)</span>
+                        <span style={{ color: '#0284c7' }}>₹{totalAmount.toLocaleString('en-IN')}</span>
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '2px' }}>
+                        Instant confirmation. ₹0 due at delivery.
+                      </div>
+                    </div>
+                  </label>
+
+                  <label
+                    onClick={() => setPaymentMethod('cod_10')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.6rem',
+                      padding: '0.7rem',
+                      borderRadius: '10px',
+                      border: paymentMethod === 'cod_10' ? '2px solid #d97706' : '1.5px solid #e2e8f0',
+                      background: paymentMethod === 'cod_10' ? '#fffbeb' : '#ffffff',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="cartPaymentMethod"
+                      checked={paymentMethod === 'cod_10'}
+                      onChange={() => setPaymentMethod('cod_10')}
+                      style={{ marginTop: '3px', accentColor: '#d97706' }}
+                    />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '0.84rem', color: '#0f172a' }}>
+                        <span>💵 Cash on Delivery (10% Advance + 90% COD)</span>
+                        <span style={{ color: '#b45309' }}>10% Now</span>
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#78350f', marginTop: '3px', lineHeight: 1.4 }}>
+                        Pay <strong>10% initial advance (₹{Math.round(totalAmount * 0.10).toLocaleString('en-IN')})</strong> now to confirm order, and pay remaining <strong>90% (₹{(totalAmount - Math.round(totalAmount * 0.10)).toLocaleString('en-IN')})</strong> in Cash on Delivery.
+                      </div>
+                    </div>
+                  </label>
+                </div>
+              </div>
             </div>
 
             {/* Checkout Footer */}
@@ -814,7 +906,11 @@ export default function CartDrawer({
                 onClick={handleCheckout}
                 disabled={isPlacingOrder}
               >
-                {isPlacingOrder ? 'Confirming Order...' : `Confirm & Pay ₹${totalAmount.toLocaleString('en-IN')}`}
+                {isPlacingOrder
+                  ? 'Confirming Order...'
+                  : paymentMethod === 'cod_10'
+                    ? `Pay 10% Advance (₹${advanceAmount.toLocaleString('en-IN')}) & Place COD Order`
+                    : `Confirm & Pay ₹${totalAmount.toLocaleString('en-IN')}`}
                 <ArrowRight size={16} />
               </button>
 

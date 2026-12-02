@@ -36,6 +36,7 @@ export default function ProductDetailPage({ onAddToCart, onOpenQuote }) {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
+  const [selectedSizeIdx, setSelectedSizeIdx] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -99,9 +100,18 @@ export default function ProductDetailPage({ onAddToCart, onOpenQuote }) {
     );
   }
 
-  const numPrice = typeof product.price === 'number'
+  const hasAdminSizeChart = product.showSizeChart === true && Array.isArray(product.sizeOptions) && product.sizeOptions.length > 0;
+  const activeSizeOption = hasAdminSizeChart
+    ? (product.sizeOptions[selectedSizeIdx] || product.sizeOptions[0])
+    : null;
+
+  const baseNumPrice = typeof product.price === 'number'
     ? product.price
     : parseInt(String(product.price).replace(/[^0-9]/g, ''), 10) || 1299;
+
+  const numPrice = activeSizeOption
+    ? (typeof activeSizeOption.price === 'number' ? activeSizeOption.price : (parseInt(String(activeSizeOption.price || 0).replace(/[^0-9]/g, ''), 10) || baseNumPrice))
+    : baseNumPrice;
 
   const totalPrice = numPrice * quantity;
   const stockCount = typeof product.quantity === 'number'
@@ -144,6 +154,9 @@ export default function ProductDetailPage({ onAddToCart, onOpenQuote }) {
         name: product.name,
         category: product.category || (product.isKit ? 'Robotics Kit' : 'Drone Component'),
         brand: product.brand || 'NaviDron Robotics',
+        size: activeSizeOption ? activeSizeOption.size : (product.size || null),
+        infill: product.infill || null,
+        printTime: activeSizeOption ? activeSizeOption.printTime : (product.printTime || null),
         price: numPrice,
         quantity: quantity,
         image: images[0]
@@ -455,6 +468,47 @@ export default function ProductDetailPage({ onAddToCart, onOpenQuote }) {
                 </div>
               ))}
             </div>
+
+            {/* Admin-Controlled Size Chart (if enabled for this product) */}
+            {hasAdminSizeChart && (
+              <div style={{ backgroundColor: '#ffffff', border: '1.5px solid #e2e8f0', borderRadius: '14px', padding: '1.15rem', marginBottom: '1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                  <span style={{ fontSize: '0.86rem', fontWeight: 800, color: '#0a0f2e' }}>
+                    Select Size / Variant:
+                  </span>
+                  {product.infill && (
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0284c7', background: 'rgba(2,132,199,0.1)', padding: '2px 8px', borderRadius: '6px' }}>
+                      Core Density: {product.infill}
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.65rem' }}>
+                  {product.sizeOptions.map((opt, idx) => {
+                    const isSel = idx === (selectedSizeIdx < product.sizeOptions.length ? selectedSizeIdx : 0);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setSelectedSizeIdx(idx)}
+                        style={{
+                          padding: '0.75rem 0.65rem',
+                          borderRadius: '10px',
+                          border: isSel ? '2px solid #0284c7' : '1.5px solid #e2e8f0',
+                          background: isSel ? '#f0f9ff' : '#ffffff',
+                          cursor: 'pointer',
+                          textAlign: 'center'
+                        }}
+                      >
+                        <div style={{ fontSize: '1rem', fontWeight: 900, color: isSel ? '#0284c7' : '#0f172a' }}>{opt.size}</div>
+                        <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0369a1' }}>₹{(opt.price || numPrice).toLocaleString('en-IN')}</div>
+                        {opt.printTime && <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '2px' }}>{opt.printTime}</div>}
+                        {opt.dimension && <div style={{ fontSize: '0.68rem', color: '#64748b' }}>{opt.dimension}</div>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Pricing Strip & Quantity */}
             <div

@@ -900,6 +900,13 @@ export default function ProfilePage({
                               <span className="total-value">
                                 ₹{ord.totalAmount.toLocaleString('en-IN')}
                               </span>
+                              {ord.codRemaining > 0 && (
+                                <div style={{ fontSize: '0.72rem', marginTop: '2px', color: ord.codCollected ? '#15803d' : '#b45309', fontWeight: 700 }}>
+                                  {ord.codCollected
+                                    ? '✓ Full Payment & COD Collected'
+                                    : `10% Advance Paid: ₹${(ord.advancePaid || 0).toLocaleString('en-IN')} • COD Due: ₹${ord.codRemaining.toLocaleString('en-IN')}`}
+                                </div>
+                              )}
                             </div>
 
                             <div className="order-action-buttons">

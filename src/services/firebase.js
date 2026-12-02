@@ -1672,42 +1672,62 @@ export async function get3DStudioItems() {
       normalizedCategory = 'Others';
     }
 
-    // Size chart ONLY for: 3D Model, 3D Lithophane, Game Characters, Movie Characters, Anime Characters
-    // For Accessories and Others: NO size chart, Only Fixed Price
+    // Size chart visibility: Admin-controlled via item.showSizeChart (defaults to true for figures/models/lithophanes)
     const is3DModel = normalizedCategory === '3D Model';
     const isLitho = normalizedCategory === '3D Lithophane';
     const isGame = normalizedCategory === 'Game Characters';
     const isMovie = normalizedCategory === 'Movie Characters';
     const isAnime = normalizedCategory === 'Anime Characters';
-    const hasSizeChart = is3DModel || isLitho || isGame || isMovie || isAnime;
+    const defaultSizeChart = is3DModel || isLitho || isGame || isMovie || isAnime;
+    const hasSizeChart = typeof item.showSizeChart === 'boolean' ? item.showSizeChart : defaultSizeChart;
 
-    const sizeOptions = hasSizeChart ? [
-      { size: "15cm", price: p6, printTime: "3h 45m", weight: "120g" },
-      { size: "20cm", price: p8, printTime: "6h 30m", weight: "240g" },
-      { size: "24cm", price: p10, printTime: "11h 15m", weight: "420g" }
-    ] : undefined;
+    const hasCustomSizeOptions = Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0;
+    const sizeOptions = hasSizeChart
+      ? (hasCustomSizeOptions
+        ? item.sizeOptions.map((opt, idx) => ({
+            size: opt.size || '20cm',
+            unit: opt.unit || (String(opt.size || '').toLowerCase().includes('inch') ? 'inch' : 'cm'),
+            price: typeof opt.price === 'number' ? opt.price : (parseInt(String(opt.price || 0).replace(/[^0-9]/g, ''), 10) || p8),
+            printTime: opt.printTime || '6h 30m',
+            dimension: opt.dimension || '',
+            weight: opt.weight || '180g',
+            tier: opt.tier || (idx === 0 ? 'Compact' : idx === 1 ? 'Standard' : 'Large'),
+            isPopular: typeof opt.isPopular === 'boolean' ? opt.isPopular : idx === 1
+          }))
+        : [
+            { size: "15cm", unit: "cm", price: p6, printTime: "3h 45m", dimension: "15 × 10 × 8 cm", weight: "120g" },
+            { size: "20cm", unit: "cm", price: p8, printTime: "6h 30m", dimension: "20 × 13 × 10 cm", weight: "240g" },
+            { size: "24cm", unit: "cm", price: p10, printTime: "11h 15m", dimension: "24 × 16 × 12 cm", weight: "420g" }
+          ])
+      : undefined;
+
+    const firstSizePrice = sizeOptions && sizeOptions.length > 0 ? (sizeOptions[Math.min(1, sizeOptions.length - 1)]?.price || rawPrice) : rawPrice;
+    const resolvedInfill = item.infill && item.infill !== '25% Strength'
+      ? item.infill
+      : (isLitho ? '100% Solid Optical Infill' : '15% Strength');
 
     return {
       ...item,
       id: item.id || '',
       productId: item.productId && String(item.productId).trim() ? String(item.productId).trim() : (item.id || ''),
       category: normalizedCategory,
+      showSizeChart: hasSizeChart,
       makerWorldUrl: item.makerWorldUrl || '',
-      price: hasSizeChart ? p8 : rawPrice,
+      price: hasSizeChart ? firstSizePrice : rawPrice,
       price15cm: p6,
       price20cm: p8,
       price24cm: p10,
       price6Inch: p6,
       price8Inch: p8,
       price10Inch: p10,
-      size: hasSizeChart ? (item.size && (item.size.includes('15') || item.size.includes('20') || item.size.includes('24')) ? item.size : '20cm') : 'Standard',
-      sizes: hasSizeChart ? ["15cm", "20cm", "24cm"] : ["Standard"],
+      size: hasSizeChart ? (sizeOptions?.[0]?.size || item.size || '20cm') : 'Standard',
+      sizes: hasSizeChart && sizeOptions ? sizeOptions.map((s) => s.size) : ["Standard"],
       sizeOptions,
       material: item.material?.includes('SLA') || item.material?.includes('Resin') || item.material?.includes('TPU')
         ? (isLitho ? 'FDM Translucent PLA Optical Lithophane' : 'FDM Precision Tough PLA')
         : (item.material || (isLitho ? 'FDM Translucent PLA Optical Lithophane' : 'FDM Precision Tough PLA')),
       layerHeight: '0.2mm Ultra-Fine Detail (0.4mm Nozzle)',
-      infill: isLitho ? '100% Solid Optical Infill' : '25% Strength',
+      infill: resolvedInfill,
       quantity: typeof item.quantity === 'number'
         ? item.quantity
         : (item.quantity !== undefined ? (parseInt(String(item.quantity), 10) || 0) : 25),

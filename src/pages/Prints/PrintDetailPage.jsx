@@ -107,30 +107,45 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
   const isMovieChar = categoryStr.includes('movie') || categoryStr.includes('cinema') || idStr.includes('mov');
   const isAnimeChar = categoryStr.includes('anime') || nameStr.includes('luffy') || nameStr.includes('goku') || nameStr.includes('naruto') || nameStr.includes('tanjiro');
 
-  const hasSizeChart = is3DModel || isLithophane || isGameChar || isMovieChar || isAnimeChar;
+  const defaultSizeChart = is3DModel || isLithophane || isGameChar || isMovieChar || isAnimeChar;
+  const hasSizeChart = typeof item.showSizeChart === 'boolean' ? item.showSizeChart : defaultSizeChart;
 
   // Photo upload ONLY present in 3D model and 3D lithopane
   const isPhotoUploadSupported = is3DModel || isLithophane;
 
-  // Size options in 15cm, 20cm, 24cm (not in inches)
-  // Density rules: 100% Solid Optical Infill for 3D Lithophane, 25% Strength for all other prints
-  const densityPercent = isLithophane ? '100%' : '25%';
-  const densityLabel = isLithophane ? '100% Solid Optical Infill' : '25% Strength Solid Core';
+  // Core Density: Editable in Admin (default 15% Strength, 100% Solid Optical Infill for Lithophane)
+  const densityLabel = item.infill && item.infill !== '25% Strength'
+    ? item.infill
+    : (isLithophane ? '100% Solid Optical Infill' : '15% Strength');
   const densityDesc = isLithophane
     ? '100% solid optical density — allows backlight to reveal photographic contrast'
-    : '25% solid core infill — optimal strength, durability & surface finish';
+    : `${densityLabel} core infill — optimal strength, durability & surface finish`;
 
-  // Premium size options in 15cm, 20cm, 24cm (not in inches)
-  const sizeOptions = hasSizeChart ? [
-    { size: "15cm", price: p6, printTime: "3h 45m", weight: "120g", tier: "Compact Desk", isPopular: false },
-    { size: "20cm", price: p8, printTime: "6h 30m", weight: "240g", tier: "Most Popular", isPopular: true },
-    { size: "24cm", price: p10, printTime: "11h 15m", weight: "420g", tier: "Grand Display", isPopular: false }
-  ] : [
-    { size: "Standard", price: basePrice, printTime: "Standard", weight: "Standard", tier: "Standard", isPopular: false }
-  ];
+  // Dynamic size options controlled by Admin (supports cm/inch, custom count, printTime, dimension)
+  const sizeOptions = hasSizeChart
+    ? (Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0
+      ? item.sizeOptions.map((opt, idx) => ({
+          size: opt.size || '20cm',
+          unit: opt.unit || (String(opt.size || '').toLowerCase().includes('inch') ? 'inch' : 'cm'),
+          price: typeof opt.price === 'number' ? opt.price : (parseInt(String(opt.price || 0).replace(/[^0-9]/g, ''), 10) || p8),
+          printTime: opt.printTime || '6h 30m',
+          dimension: opt.dimension || '',
+          weight: opt.weight || '180g',
+          tier: opt.tier || (idx === 0 ? 'Compact' : idx === 1 ? 'Most Popular' : `Option ${idx + 1}`),
+          isPopular: typeof opt.isPopular === 'boolean' ? opt.isPopular : idx === 1
+        }))
+      : [
+          { size: "15cm", unit: "cm", price: p6, printTime: "3h 45m", dimension: "15 × 10 × 8 cm", weight: "120g", tier: "Compact Desk", isPopular: false },
+          { size: "20cm", unit: "cm", price: p8, printTime: "6h 30m", dimension: "20 × 13 × 10 cm", weight: "240g", tier: "Most Popular", isPopular: true },
+          { size: "24cm", unit: "cm", price: p10, printTime: "11h 15m", dimension: "24 × 16 × 12 cm", weight: "420g", tier: "Grand Display", isPopular: false }
+        ])
+    : [
+        { size: "Standard", unit: "", price: basePrice, printTime: item.printTime || "Standard", dimension: "", weight: "Standard", tier: "Standard", isPopular: false }
+      ];
 
+  const safeSelectedIdx = selectedSizeIndex < sizeOptions.length ? selectedSizeIndex : 0;
   const currentOption = hasSizeChart
-    ? (sizeOptions[selectedSizeIndex] || sizeOptions[1] || sizeOptions[0])
+    ? (sizeOptions[safeSelectedIdx] || sizeOptions[0])
     : sizeOptions[0];
 
   const unitPrice = currentOption.price;
@@ -492,14 +507,14 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
                     <Ruler size={16} color="#0077b6" /> 1. Select Print Size:
                   </label>
                   <span style={{ fontSize: '0.78rem', color: '#0077b6', fontWeight: 700 }}>
-                    15cm • 20cm • 24cm Scale
+                    {sizeOptions.map((s) => s.size).join(' • ')}
                   </span>
                 </div>
 
                 {/* Premium Animated Size Selection Grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.85rem', marginBottom: '1.25rem', marginTop: '0.85rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem', marginTop: '0.85rem' }}>
                   {sizeOptions.map((opt, idx) => {
-                    const isSelected = idx === selectedSizeIndex;
+                    const isSelected = idx === safeSelectedIdx;
                     return (
                       <div
                         key={idx}
@@ -526,8 +541,13 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
                         </div>
 
                         <div style={{ fontSize: '0.72rem', color: isSelected ? '#0284c7' : '#94a3b8', marginTop: '4px', fontWeight: 600 }}>
-                          ~{opt.weight} • {opt.printTime}
+                          {opt.printTime}{opt.weight ? ` • ${opt.weight}` : ''}
                         </div>
+                        {opt.dimension && (
+                          <div style={{ fontSize: '0.68rem', color: '#64748b', marginTop: '2px', fontWeight: 600 }}>
+                            📐 {opt.dimension}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
