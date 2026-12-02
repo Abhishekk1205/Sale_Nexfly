@@ -121,7 +121,11 @@ function toFirestoreRestValue(val) {
     return { stringValue: val };
   }
   if (typeof val === 'number') {
+    if (!Number.isFinite(val)) return { integerValue: '0' };
     return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+  }
+  if (val instanceof Date) {
+    return { timestampValue: val.toISOString() };
   }
   if (typeof val === 'boolean') {
     return { booleanValue: val };
@@ -188,12 +192,13 @@ async function writeFirestoreRest(docPath, data) {
   const apiKey = firebaseConfig.apiKey;
   const projectId = firebaseConfig.projectId;
   const cleanPath = docPath.startsWith('/') ? docPath.slice(1) : docPath;
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${cleanPath}?key=${apiKey}`;
+  const encodedPath = cleanPath.split('/').map((seg) => encodeURIComponent(seg)).join('/');
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${encodedPath}?key=${apiKey}`;
 
   const fields = formatRestFields(data);
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 3500);
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
 
   try {
     const res = await fetch(url, {
@@ -218,7 +223,8 @@ async function deleteFirestoreRest(docPath) {
   const apiKey = firebaseConfig.apiKey;
   const projectId = firebaseConfig.projectId;
   const cleanPath = docPath.startsWith('/') ? docPath.slice(1) : docPath;
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${cleanPath}?key=${apiKey}`;
+  const encodedPath = cleanPath.split('/').map((seg) => encodeURIComponent(seg)).join('/');
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${encodedPath}?key=${apiKey}`;
 
   try {
     await fetch(url, { method: 'DELETE' });
@@ -860,10 +866,16 @@ export async function readFirestoreCollection(collectionName) {
 }
 
 function stripUndefined(val) {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : 0;
+  }
+  if (val instanceof Date) {
+    return val.toISOString();
+  }
   if (Array.isArray(val)) {
     return val.map(stripUndefined).filter((v) => v !== undefined);
   }
-  if (val && typeof val === 'object' && !(val instanceof Date)) {
+  if (val && typeof val === 'object') {
     const clean = {};
     for (const [k, v] of Object.entries(val)) {
       if (v !== undefined) {
@@ -878,16 +890,26 @@ function stripUndefined(val) {
 export async function writeFirestoreDoc(collectionName, docId, data) {
   const cleanData = stripUndefined(data);
   let ok = false;
+  let lastError = null;
   try {
     await writeFirestoreRest(`${collectionName}/${docId}`, cleanData);
     ok = true;
-  } catch (e) {}
+  } catch (e) {
+    lastError = e;
+    console.warn(`Firestore REST write(${collectionName}/${docId}) failed:`, e?.message || e);
+  }
 
   if (db) {
     try {
-      await withTimeout(setDoc(doc(db, collectionName, docId), cleanData, { merge: true }), 3500);
+      await withTimeout(setDoc(doc(db, collectionName, docId), cleanData, { merge: true }), 10000);
       ok = true;
-    } catch (e) {}
+    } catch (e) {
+      lastError = e;
+      console.warn(`Firestore SDK setDoc(${collectionName}/${docId}) failed:`, e?.message || e);
+    }
+  }
+  if (!ok && lastError) {
+    console.error(`writeFirestoreDoc(${collectionName}/${docId}) failed on both REST & SDK:`, lastError);
   }
   return ok;
 }
@@ -1787,7 +1809,10 @@ export async function save3DStudioItem(item) {
     images,
     updatedAt: new Date().toISOString()
   };
-  await writeFirestoreDoc('3DStudio', id, cleanItem);
+  const saved = await writeFirestoreDoc('3DStudio', id, cleanItem);
+  if (!saved) {
+    throw new Error('Failed to save 3D Studio item to Firestore. Check network or permissions.');
+  }
 
   const current = await get3DStudioItems();
   const updated = [cleanItem, ...current.filter((i) => i.id !== id)];
@@ -2172,7 +2197,10 @@ export async function saveDroneAccessory(item) {
     images,
     updatedAt: new Date().toISOString()
   };
-  await writeFirestoreDoc('DroneAccessories', id, cleanItem);
+  const saved = await writeFirestoreDoc('DroneAccessories', id, cleanItem);
+  if (!saved) {
+    throw new Error('Failed to save Drone Accessory to Firestore. Check network or permissions.');
+  }
 
   const current = await getDroneAccessories();
   const updated = [cleanItem, ...current.filter((i) => i.id !== id)];
@@ -2399,7 +2427,10 @@ export async function saveRoboticsKit(item) {
     images,
     updatedAt: new Date().toISOString()
   };
-  await writeFirestoreDoc('Robotics_Kits', id, cleanItem);
+  const saved = await writeFirestoreDoc('Robotics_Kits', id, cleanItem);
+  if (!saved) {
+    throw new Error('Failed to save Robotics Kit to Firestore. Check network or permissions.');
+  }
 
   const current = await getRoboticsKits();
   const updated = [cleanItem, ...current.filter((i) => i.id !== id)];
@@ -2607,7 +2638,10 @@ export async function saveUAVPreBuilt(item) {
     images,
     updatedAt: new Date().toISOString()
   };
-  await writeFirestoreDoc('UAV_PreBuilt', id, cleanItem);
+  const saved = await writeFirestoreDoc('UAV_PreBuilt', id, cleanItem);
+  if (!saved) {
+    throw new Error('Failed to save UAV product to Firestore. Check network or permissions.');
+  }
 
   const current = await getUAVPreBuilt();
   const updated = [cleanItem, ...current.filter((i) => i.id !== id)];
@@ -3008,7 +3042,10 @@ export async function saveHomeProduct(item) {
     showInMarquee: item.showInMarquee !== undefined ? !!item.showInMarquee : true,
     updatedAt: new Date().toISOString()
   };
-  await writeFirestoreDoc('HomeProducts', id, cleanItem);
+  const saved = await writeFirestoreDoc('HomeProducts', id, cleanItem);
+  if (!saved) {
+    throw new Error('Failed to save Home Product to Firestore. Check network or permissions.');
+  }
 
   const current = await getHomeProducts();
   const updated = [cleanItem, ...current.filter((i) => i.id !== id)];
@@ -3275,7 +3312,10 @@ export async function savePBrothersProduct(item) {
     updatedAt: new Date().toISOString()
   };
 
-  await writeFirestoreDoc('PBrothersProducts', id, cleanItem);
+  const saved = await writeFirestoreDoc('PBrothersProducts', id, cleanItem);
+  if (!saved) {
+    throw new Error('Failed to save P_Brothers product to Firestore. Check network or permissions.');
+  }
   const current = await getPBrothersProducts();
   const updated = [cleanItem, ...current.filter((i) => i.id !== id)];
   localStorage.setItem('navidron_catalog_pbrothers', JSON.stringify(updated));

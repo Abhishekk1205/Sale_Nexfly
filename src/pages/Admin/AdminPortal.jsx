@@ -406,12 +406,12 @@ export default function AdminPortal({ mode = 'main' }) {
     if (!editingProductTarget) return;
     const { item, type } = editingProductTarget;
 
-    const numPrice = typeof editProductForm.price === 'number'
+    const numPrice = typeof editProductForm.price === 'number' && Number.isFinite(editProductForm.price)
       ? editProductForm.price
-      : parseInt(String(editProductForm.price).replace(/[^0-9]/g, ''), 10) || 0;
-    const numQty = typeof editProductForm.quantity === 'number'
+      : parseInt(String(editProductForm.price || 0).replace(/[^0-9]/g, ''), 10) || 0;
+    const numQty = typeof editProductForm.quantity === 'number' && Number.isFinite(editProductForm.quantity)
       ? editProductForm.quantity
-      : parseInt(String(editProductForm.quantity).replace(/[^0-9]/g, ''), 10) || 0;
+      : parseInt(String(editProductForm.quantity || 0).replace(/[^0-9]/g, ''), 10) || 0;
 
     const updatedProductId = editProductForm.productId && editProductForm.productId.trim()
       ? editProductForm.productId.trim()
@@ -471,6 +471,7 @@ export default function AdminPortal({ mode = 'main' }) {
       quantity: numQty,
       desc: editProductForm.desc,
       ...((type === 'drone' || type === 'robotics') ? { specs: parsedSpecs, boxIncludes: parsedBoxIncludes } : {}),
+      ...(type === 'robotics' ? { kitType: editProductForm.category || item.kitType || 'Robotics Kit' } : {}),
       size: hasSizeChart && cleanedSizeOptions ? cleanedSizeOptions[0].size : 'Standard',
       material: editProductForm.material,
       infill: editProductForm.infill || '15% Strength',
