@@ -30,6 +30,7 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
   const [showCustomPhotoSection, setShowCustomPhotoSection] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [uploadedPhotoPreview, setUploadedPhotoPreview] = useState(null);
+  const [photoError, setPhotoError] = useState(false);
   const [engravingText, setEngravingText] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -117,6 +118,7 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
   const densityLabel = item.infill && item.infill !== '25% Strength'
     ? item.infill
     : (isLithophane ? '100% Solid Optical Infill' : '15% Strength');
+  const densityPercent = densityLabel;
   const densityDesc = isLithophane
     ? '100% solid optical density — allows backlight to reveal photographic contrast'
     : `${densityLabel} core infill — optimal strength, durability & surface finish`;
@@ -163,6 +165,7 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
   const handlePhotoUpload = (e) => {
     const file = e.target.files?.[0];
     if (file) {
+      setPhotoError(false);
       const reader = new FileReader();
       reader.onload = (event) => setUploadedPhotoPreview(event.target.result);
       reader.readAsDataURL(file);
@@ -171,6 +174,11 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
+    if (isPhotoUploadSupported && !uploadedPhotoPreview) {
+      setPhotoError(true);
+      document.getElementById('compulsory-photo-upload')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     try {
       confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
     } catch (_) { }
@@ -615,9 +623,10 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
             {/* Custom Photo Upload Section (ONLY FOR 3D Model and 3D Lithophane) */}
             {isPhotoUploadSupported && (
               <div
+                id="compulsory-photo-upload"
                 style={{
-                  backgroundColor: '#fffdf5',
-                  border: uploadedPhotoPreview ? '1.5px solid #10b981' : '1.5px dashed #f59e0b',
+                  backgroundColor: photoError ? '#fef2f2' : '#fffdf5',
+                  border: uploadedPhotoPreview ? '1.5px solid #10b981' : (photoError ? '2px solid #ef4444' : '1.5px dashed #f59e0b'),
                   borderRadius: '14px',
                   padding: '1.25rem',
                   marginBottom: '1.75rem'
@@ -625,15 +634,20 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Upload size={17} color="#d97706" />
-                    <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#92400e' }}>
-                      Attach Your Photo For 3D Portrait / Lithophane / 3D Model
+                    <Upload size={17} color={photoError ? '#dc2626' : '#d97706'} />
+                    <span style={{ fontWeight: 800, fontSize: '0.9rem', color: photoError ? '#991b1b' : '#92400e' }}>
+                      Attach Your Photo (Compulsory for 3D Model &amp; Lithophane) <span style={{ color: '#dc2626' }}>*</span>
                     </span>
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: '#b45309', fontWeight: 700, backgroundColor: 'rgba(245,158,11,0.15)', padding: '2px 8px', borderRadius: '4px' }}>
-                    Displayed in Admin Packaging
+                  <span style={{ fontSize: '0.72rem', color: uploadedPhotoPreview ? '#047857' : '#b45309', fontWeight: 700, backgroundColor: uploadedPhotoPreview ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)', padding: '2px 8px', borderRadius: '4px' }}>
+                    {uploadedPhotoPreview ? '✓ Photo Attached' : 'Required to Proceed'}
                   </span>
                 </div>
+                {photoError && (
+                  <div style={{ backgroundColor: '#fee2e2', border: '1px solid #ef4444', color: '#991b1b', padding: '0.5rem 0.75rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.75rem' }}>
+                    ⚠️ Please upload your photo first before adding this 3D Model / 3D Lithophane to cart or making an order!
+                  </div>
+                )}
                 <p style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: '0.75rem' }}>
                   Upload your picture for a 3D curved lithophane or personalized custom figure. The image will be directly linked with your order so our technicians can prepare your print.
                 </p>

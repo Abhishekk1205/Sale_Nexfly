@@ -115,9 +115,25 @@ export default function App() {
 
   const handleAddToCart = async (item) => {
     const uid = user?.id || user?.uid || 'guest_user';
-    const updated = await addToUserCart(uid, item);
-    setCart(updated);
+    // Optimistically update cart immediately so CartDrawer opens with the item right away
+    setCart((prev) => {
+      const existingIdx = prev.findIndex((i) => i.id === item.id && (i.size || '') === (item.size || ''));
+      if (existingIdx >= 0) {
+        const next = [...prev];
+        next[existingIdx] = { ...next[existingIdx], quantity: (next[existingIdx].quantity || 1) + (item.quantity || 1) };
+        return next;
+      }
+      return [...prev, { ...item, quantity: item.quantity || 1, addedAt: new Date().toISOString() }];
+    });
     setCartOpen(true);
+    try {
+      const updated = await addToUserCart(uid, item);
+      if (Array.isArray(updated) && updated.length > 0) {
+        setCart(updated);
+      }
+    } catch (e) {
+      console.warn('Error syncing cart to cloud:', e);
+    }
   };
 
   const handleUpdateQuantity = async (itemId, newQty, size) => {

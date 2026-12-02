@@ -2781,15 +2781,16 @@ footer { background: var(--navy); color: rgba(255,255,255,.8); padding: 5rem 2re
   padding: 1.5rem;
 }
 .admin-modal-card {
-  width: 100%;
-  max-width: 580px;
+  width: 95vw;
+  max-width: 780px;
   background: #0f172a;
   border: 1.5px solid rgba(0, 200, 255, 0.45);
   border-radius: 18px;
-  padding: 2rem;
+  padding: 1.75rem;
   box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85), 0 0 35px rgba(0, 200, 255, 0.25);
-  max-height: 90vh;
+  max-height: 86vh;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 .admin-modal-form-grid {
   display: grid;

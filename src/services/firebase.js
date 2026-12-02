@@ -747,11 +747,12 @@ export async function getUserCart(uidOrUser = 'guest_user') {
 export async function saveUserCart(uidOrUser = 'guest_user', cartItems = []) {
   const cleanId = typeof uidOrUser === 'object' ? getEffectiveUserId(uidOrUser) : sanitizeKey(uidOrUser || 'guest_user');
   const localKey = getStorageKey('cart', cleanId);
-  localStorage.setItem(localKey, JSON.stringify(cartItems));
+  const cleanCartItems = stripUndefined(cartItems);
+  localStorage.setItem(localKey, JSON.stringify(cleanCartItems));
 
   const updatePayload = {
-    Cart: cartItems,
-    cart: cartItems,
+    Cart: cleanCartItems,
+    cart: cleanCartItems,
     updatedAt: new Date().toISOString()
   };
 
@@ -858,16 +859,33 @@ export async function readFirestoreCollection(collectionName) {
   return [];
 }
 
+function stripUndefined(val) {
+  if (Array.isArray(val)) {
+    return val.map(stripUndefined).filter((v) => v !== undefined);
+  }
+  if (val && typeof val === 'object' && !(val instanceof Date)) {
+    const clean = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (v !== undefined) {
+        clean[k] = stripUndefined(v);
+      }
+    }
+    return clean;
+  }
+  return val;
+}
+
 export async function writeFirestoreDoc(collectionName, docId, data) {
+  const cleanData = stripUndefined(data);
   let ok = false;
   try {
-    await writeFirestoreRest(`${collectionName}/${docId}`, data);
+    await writeFirestoreRest(`${collectionName}/${docId}`, cleanData);
     ok = true;
   } catch (e) {}
 
   if (db) {
     try {
-      await withTimeout(setDoc(doc(db, collectionName, docId), data, { merge: true }), 3500);
+      await withTimeout(setDoc(doc(db, collectionName, docId), cleanData, { merge: true }), 3500);
       ok = true;
     } catch (e) {}
   }

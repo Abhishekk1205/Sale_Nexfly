@@ -467,11 +467,10 @@ export default function AdminPortal({ mode = 'main' }) {
       price8Inch: p8,
       price10Inch: p10,
       sizes: hasSizeChart && cleanedSizeOptions ? cleanedSizeOptions.map((s) => s.size) : ["Standard"],
-      sizeOptions: cleanedSizeOptions,
+      ...(cleanedSizeOptions ? { sizeOptions: cleanedSizeOptions } : {}),
       quantity: numQty,
       desc: editProductForm.desc,
-      specs: (type === 'drone' || type === 'robotics') ? parsedSpecs : item.specs,
-      boxIncludes: (type === 'drone' || type === 'robotics') ? parsedBoxIncludes : item.boxIncludes,
+      ...((type === 'drone' || type === 'robotics') ? { specs: parsedSpecs, boxIncludes: parsedBoxIncludes } : {}),
       size: hasSizeChart && cleanedSizeOptions ? cleanedSizeOptions[0].size : 'Standard',
       material: editProductForm.material,
       infill: editProductForm.infill || '15% Strength',
@@ -4396,7 +4395,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
               {/* Admin Size Chart Visibility & Dynamic Sizes Builder (Available for All Products) */}
               {modalType !== 'home' && (
-                <div style={{ background: 'rgba(0,200,255,0.06)', border: '1px solid rgba(0,200,255,0.22)', padding: '0.85rem', borderRadius: '10px' }}>
+                <div style={{ gridColumn: '1 / -1', background: 'rgba(0,200,255,0.06)', border: '1px solid rgba(0,200,255,0.22)', padding: '0.85rem', borderRadius: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: newItemForm.showSizeChart ? '0.75rem' : 0 }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#fff', fontSize: '0.84rem', fontWeight: 800, cursor: 'pointer', margin: 0 }}>
                       <input
@@ -4424,7 +4423,7 @@ export default function AdminPortal({ mode = 'main' }) {
                   {newItemForm.showSizeChart && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       {(newItemForm.sizeOptions || []).map((opt, sIdx) => (
-                        <div key={sIdx} style={{ display: 'grid', gridTemplateColumns: '1fr 0.7fr 0.9fr 1fr 1.2fr auto', gap: '0.4rem', alignItems: 'center', background: 'rgba(15,23,42,0.7)', padding: '0.45rem', borderRadius: '8px' }}>
+                        <div key={sIdx} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 1fr) 68px minmax(70px, 0.9fr) minmax(80px, 1fr) minmax(105px, 1.3fr) 32px', gap: '0.4rem', alignItems: 'center', background: 'rgba(15,23,42,0.7)', padding: '0.45rem', borderRadius: '8px' }}>
                           <input
                             type="text"
                             placeholder="Size (15cm)"
@@ -4434,7 +4433,7 @@ export default function AdminPortal({ mode = 'main' }) {
                               next[sIdx] = { ...next[sIdx], size: e.target.value };
                               setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
                             }}
-                            style={{ padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                            style={{ minWidth: 0, width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
                           />
                           <select
                             value={opt.unit || 'cm'}
@@ -4445,7 +4444,7 @@ export default function AdminPortal({ mode = 'main' }) {
                               next[sIdx] = { ...next[sIdx], unit: u, size: num ? `${num}${u === 'inch' ? ' inch' : 'cm'}` : next[sIdx].size };
                               setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
                             }}
-                            style={{ padding: '4px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                            style={{ minWidth: 0, width: '100%', padding: '4px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
                           >
                             <option value="cm">cm</option>
                             <option value="inch">inch</option>
@@ -4459,7 +4458,7 @@ export default function AdminPortal({ mode = 'main' }) {
                               next[sIdx] = { ...next[sIdx], price: parseInt(e.target.value, 10) || 0 };
                               setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
                             }}
-                            style={{ padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                            style={{ minWidth: 0, width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
                           />
                           <input
                             type="text"
@@ -4470,7 +4469,7 @@ export default function AdminPortal({ mode = 'main' }) {
                               next[sIdx] = { ...next[sIdx], printTime: e.target.value };
                               setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
                             }}
-                            style={{ padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                            style={{ minWidth: 0, width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
                           />
                           <input
                             type="text"
@@ -4481,7 +4480,7 @@ export default function AdminPortal({ mode = 'main' }) {
                               next[sIdx] = { ...next[sIdx], dimension: e.target.value };
                               setNewItemForm((prev) => ({ ...prev, sizeOptions: next }));
                             }}
-                            style={{ padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
+                            style={{ minWidth: 0, width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#fff', fontSize: '0.75rem' }}
                           />
                           <button
                             type="button"
@@ -4997,7 +4996,7 @@ export default function AdminPortal({ mode = 'main' }) {
         <div className="admin-modal-overlay" onClick={() => setEditProductModalOpen(false)}>
           <div
             className="admin-modal-card"
-            style={{ maxWidth: '640px' }}
+            style={{ maxWidth: '780px' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="admin-modal-header">
@@ -5021,7 +5020,7 @@ export default function AdminPortal({ mode = 'main' }) {
               </button>
             </div>
 
-            <form onSubmit={handleSaveProductDetails} className="admin-modal-body">
+            <form onSubmit={handleSaveProductDetails} className="admin-modal-body" noValidate>
               {/* Product ID & Product Name */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
                 <div className="admin-input-group">
@@ -5200,7 +5199,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
                   {editProductForm.showSizeChart ? (
                     <div style={{ marginBottom: '0.75rem' }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.7fr 0.9fr 1fr 1.2fr auto', gap: '0.4rem', fontSize: '0.68rem', color: '#94a3b8', fontWeight: 700, marginBottom: '4px', padding: '0 4px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 1fr) 68px minmax(70px, 0.9fr) minmax(80px, 1fr) minmax(105px, 1.3fr) 32px', gap: '0.4rem', fontSize: '0.68rem', color: '#94a3b8', fontWeight: 700, marginBottom: '4px', padding: '0 4px' }}>
                         <span>Size</span>
                         <span>Unit</span>
                         <span>Price (₹)</span>
@@ -5210,7 +5209,7 @@ export default function AdminPortal({ mode = 'main' }) {
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                         {(editProductForm.sizeOptions || []).map((opt, sIdx) => (
-                          <div key={sIdx} style={{ display: 'grid', gridTemplateColumns: '1fr 0.7fr 0.9fr 1fr 1.2fr auto', gap: '0.4rem', alignItems: 'center', background: 'rgba(15,23,42,0.7)', padding: '0.4rem', borderRadius: '8px' }}>
+                          <div key={sIdx} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 1fr) 68px minmax(70px, 0.9fr) minmax(80px, 1fr) minmax(105px, 1.3fr) 32px', gap: '0.4rem', alignItems: 'center', background: 'rgba(15,23,42,0.7)', padding: '0.4rem', borderRadius: '8px' }}>
                             <input
                               type="text"
                               className="admin-input-field"
