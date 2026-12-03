@@ -311,6 +311,7 @@ export default function AdminPortal({ mode = 'main' }) {
   // Modal state for editing existing product details (Name, Desc, Category, Price, Stock, Brand, Specs)
   const [editProductModalOpen, setEditProductModalOpen] = useState(false);
   const [editingProductTarget, setEditingProductTarget] = useState(null); // { item, type }
+  const [editProductError, setEditProductError] = useState('');
   const [editProductForm, setEditProductForm] = useState({
     productId: '',
     name: '',
@@ -398,6 +399,7 @@ export default function AdminPortal({ mode = 'main' }) {
       showSizeChart,
       sizeOptions: loadedSizeOptions
     });
+    setEditProductError('');
     setEditProductModalOpen(true);
   };
 
@@ -481,6 +483,7 @@ export default function AdminPortal({ mode = 'main' }) {
       range: editProductForm.range
     };
 
+    setEditProductError('');
     setActionLoading(true);
     try {
       if (type === '3dstudio') {
@@ -516,7 +519,9 @@ export default function AdminPortal({ mode = 'main' }) {
       showToast(`💾 Successfully updated details for "${updatedItem.name}"!`);
       setEditProductModalOpen(false);
     } catch (err) {
-      showToast(`❌ Error updating product: ${err.message}`);
+      const msg = err?.message || 'Unknown error while updating product.';
+      setEditProductError(msg);
+      showToast(`❌ Error updating product: ${msg}`);
     } finally {
       setActionLoading(false);
     }
@@ -572,6 +577,7 @@ export default function AdminPortal({ mode = 'main' }) {
       images: images
     };
 
+    setEditProductError('');
     setActionLoading(true);
     try {
       if (type === '3dstudio') {
@@ -791,6 +797,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   // ── ORDER MANAGEMENT ──────────────────────────────────────────
   const handleStatusChange = async (orderId, newStatus) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       await updateOrderStatus(orderId, newStatus);
@@ -807,6 +814,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   const handleUpdateCustomOrderId = async (orderId, newCustomId) => {
     if (!newCustomId || !newCustomId.trim()) return;
+    setEditProductError('');
     setActionLoading(true);
     try {
       await updateOrderData(orderId, { customOrderId: newCustomId.trim() });
@@ -823,6 +831,7 @@ export default function AdminPortal({ mode = 'main' }) {
   };
 
   const handleUpdateItemMakerWorldUrl = async (orderId, itemIndex, newUrl) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       const order = orders.find((o) => o.id === orderId);
@@ -849,6 +858,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   // ── BLUEDART TRACKING & WHATSAPP HELPERS ─────────────────────
   const handleUpdateOrderTracking = async (orderId, trackingUrl, trackingNumber) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       const updates = {
@@ -868,6 +878,7 @@ export default function AdminPortal({ mode = 'main' }) {
   };
 
   const handleToggleCodCollected = async (ord) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       const nextCollected = !ord.codCollected;
@@ -905,6 +916,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   // ── PUSH ANY PRODUCT TO HOME SCREEN OR P_BROTHERS TAB ─────────
   const handlePushToHomeScreen = async (item, sourceType) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       const homeItem = {
@@ -927,6 +939,7 @@ export default function AdminPortal({ mode = 'main' }) {
   };
 
   const handlePushToPBrothers = async (item, sourceType) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       const pbroItem = {
@@ -950,6 +963,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   // ── INLINE ITEM SAVE ──────────────────────────────────────────
   const handleSave3DItemInline = async (item) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       const p8 = typeof item.price8Inch === 'number' && item.price8Inch > 0
@@ -996,6 +1010,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   const handleDelete3DItem = async (id) => {
     if (!window.confirm('Are you sure you want to delete this 3D product from catalog?')) return;
+    setEditProductError('');
     setActionLoading(true);
     try {
       await delete3DStudioItem(id);
@@ -1009,6 +1024,7 @@ export default function AdminPortal({ mode = 'main' }) {
   };
 
   const handleSaveDronePartInline = async (item) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       await saveDroneAccessory(item);
@@ -1022,6 +1038,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   const handleDeleteDronePart = async (id) => {
     if (!window.confirm('Delete this drone accessory?')) return;
+    setEditProductError('');
     setActionLoading(true);
     try {
       await deleteDroneAccessory(id);
@@ -1035,6 +1052,7 @@ export default function AdminPortal({ mode = 'main' }) {
   };
 
   const handleSaveRoboticsKitInline = async (item) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       await saveRoboticsKit(item);
@@ -1048,6 +1066,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   const handleDeleteRoboticsKit = async (id) => {
     if (!window.confirm('Delete this robotics kit?')) return;
+    setEditProductError('');
     setActionLoading(true);
     try {
       await deleteRoboticsKit(id);
@@ -1061,6 +1080,7 @@ export default function AdminPortal({ mode = 'main' }) {
   };
 
   const handleSaveUAVPreBuiltInline = async (item) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       await saveUAVPreBuilt(item);
@@ -1074,6 +1094,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   const handleDeleteUAVPreBuilt = async (id) => {
     if (!window.confirm('Delete this Pre-Built UAV from store?')) return;
+    setEditProductError('');
     setActionLoading(true);
     try {
       await deleteUAVPreBuilt(id);
@@ -1087,6 +1108,7 @@ export default function AdminPortal({ mode = 'main' }) {
   };
 
   const handleSaveHomeProductInline = async (item) => {
+    setEditProductError('');
     setActionLoading(true);
     try {
       await saveHomeProduct(item);
@@ -1101,6 +1123,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
   const handleDeleteHomeProduct = async (id) => {
     if (!window.confirm('Delete this product from Home Page?')) return;
+    setEditProductError('');
     setActionLoading(true);
     try {
       await deleteHomeProduct(id);
@@ -1116,6 +1139,7 @@ export default function AdminPortal({ mode = 'main' }) {
   // ── HIDE / SHOW PRODUCT TOGGLE ACROSS ALL SECTIONS ───────────
   const handleToggleHideProduct = async (item, type) => {
     const updatedItem = { ...item, hidden: !item.hidden };
+    setEditProductError('');
     setActionLoading(true);
     try {
       if (type === '3dstudio') {
@@ -1145,6 +1169,7 @@ export default function AdminPortal({ mode = 'main' }) {
   // ── UAV: TOGGLE SHOW ON MAIN SCREEN ─────────────────────────
   const handleToggleUAVMainScreen = async (item) => {
     const updatedItem = { ...item, showOnMain: !item.showOnMain };
+    setEditProductError('');
     setActionLoading(true);
     try {
       await saveUAVPreBuilt(updatedItem);
@@ -1160,6 +1185,7 @@ export default function AdminPortal({ mode = 'main' }) {
   // ── ADD NEW PRODUCT SUBMISSION ────────────────────────────────
   const handleAddNewSubmit = async (e) => {
     e.preventDefault();
+    setEditProductError('');
     setActionLoading(true);
     const priceVal = typeof newItemForm.price === 'number' ? newItemForm.price : parseInt(newItemForm.price, 10) || 0;
     const qtyVal = typeof newItemForm.quantity === 'number' ? newItemForm.quantity : parseInt(newItemForm.quantity, 10) || 0;
@@ -3166,7 +3192,7 @@ export default function AdminPortal({ mode = 'main' }) {
                         {/* Inline price & stock editing with independent 6", 8", 10" sizes */}
                         <div style={{ background: 'rgba(0, 200, 255, 0.05)', border: '1px solid rgba(0, 200, 255, 0.2)', borderRadius: '8px', padding: '0.65rem', margin: '0.5rem 0' }}>
                           <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#00c8ff', marginBottom: '0.35rem' }}>
-                            💰 Prices by Size (25% Density):
+                            💰 Prices by Size (15% Density):
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px', marginBottom: '0.45rem' }}>
                             <div>
@@ -5029,6 +5055,11 @@ export default function AdminPortal({ mode = 'main' }) {
             </div>
 
             <form onSubmit={handleSaveProductDetails} className="admin-modal-body" noValidate>
+              {editProductError && (
+                <div style={{ marginBottom: '0.85rem', padding: '0.65rem 0.85rem', borderRadius: '8px', background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.5)', color: '#fca5a5', fontSize: '0.82rem', fontWeight: 700 }}>
+                  ❌ {editProductError}
+                </div>
+              )}
               {/* Product ID & Product Name */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
                 <div className="admin-input-group">
