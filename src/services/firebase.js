@@ -835,7 +835,7 @@ export async function readFirestoreCollection(collectionName) {
     try {
       const snap = await withTimeout(getDocs(collection(db, collectionName)), 3500);
       if (snap && !snap.empty) {
-        return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       }
     } catch (e) {
       console.warn(`Firestore SDK getDocs(${collectionName}) fallback:`, e.message);
@@ -854,7 +854,7 @@ export async function readFirestoreCollection(collectionName) {
         return data.documents.map((docItem) => {
           const docId = docItem.name.split('/').pop();
           const parsed = fromFirestoreRestFields(docItem.fields || {});
-          return { id: docId, ...parsed };
+          return { ...parsed, id: docId };
         });
       }
     }

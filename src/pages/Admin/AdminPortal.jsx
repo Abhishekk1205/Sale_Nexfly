@@ -345,10 +345,10 @@ export default function AdminPortal({ mode = 'main' }) {
       : (typeof item.price === 'number' ? item.price : parseInt(String(item.price || '899').replace(/[^0-9]/g, ''), 10) || 899);
     const p6 = typeof item.price6Inch === 'number' && item.price6Inch > 0
       ? item.price6Inch
-      : (item.sizeOptions?.find((s) => s.size.includes('6') || s.size.includes('15'))?.price || Math.max(299, p8 - 250));
+      : (item.sizeOptions?.find((s) => String(s?.size || '').includes('6') || String(s?.size || '').includes('15'))?.price || Math.max(299, p8 - 250));
     const p10 = typeof item.price10Inch === 'number' && item.price10Inch > 0
       ? item.price10Inch
-      : (item.sizeOptions?.find((s) => s.size.includes('10') || s.size.includes('24'))?.price || (p8 + 450));
+      : (item.sizeOptions?.find((s) => String(s?.size || '').includes('10') || String(s?.size || '').includes('24'))?.price || (p8 + 450));
 
     const defaultHasSizeChart = type === '3dstudio' && item.category !== 'Accessories' && item.category !== 'Others';
     const hasSizeChart = typeof item.showSizeChart === 'boolean' ? item.showSizeChart : defaultHasSizeChart;
@@ -962,18 +962,25 @@ export default function AdminPortal({ mode = 'main' }) {
         ? item.price10Inch
         : (p8 + 450);
 
+      const syncedSizeOptions = Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0
+        ? item.sizeOptions.map((opt, idx) => ({
+            ...opt,
+            price: idx === 0 ? p6 : idx === 1 ? p8 : idx === 2 ? p10 : opt.price
+          }))
+        : [
+            { size: "15cm", unit: "cm", price: p6, printTime: "3h 45m", dimension: "15 × 10 × 8 cm", weight: "120g" },
+            { size: "20cm", unit: "cm", price: p8, printTime: "6h 30m", dimension: "20 × 13 × 10 cm", weight: "240g" },
+            { size: "24cm", unit: "cm", price: p10, printTime: "11h 15m", dimension: "24 × 16 × 12 cm", weight: "420g" }
+          ];
+
       const updated = {
         ...item,
         price: p8,
         price6Inch: p6,
         price8Inch: p8,
         price10Inch: p10,
-        sizes: Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0 ? item.sizeOptions.map((s) => s.size) : ["15cm", "20cm", "24cm"],
-        sizeOptions: Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0 ? item.sizeOptions : [
-          { size: "15cm", unit: "cm", price: p6, printTime: "3h 45m", dimension: "15 × 10 × 8 cm", weight: "120g" },
-          { size: "20cm", unit: "cm", price: p8, printTime: "6h 30m", dimension: "20 × 13 × 10 cm", weight: "240g" },
-          { size: "24cm", unit: "cm", price: p10, printTime: "11h 15m", dimension: "24 × 16 × 12 cm", weight: "420g" }
-        ],
+        sizes: syncedSizeOptions.map((s) => s.size),
+        sizeOptions: syncedSizeOptions,
         infill: item.infill || '15% Strength'
       };
 
@@ -3168,7 +3175,7 @@ export default function AdminPortal({ mode = 'main' }) {
                                 type="number"
                                 className="admin-input-field"
                                 style={{ padding: '0.35rem', fontSize: '0.8rem' }}
-                                value={item.price6Inch ?? item.sizeOptions?.find((s) => s.size.includes('6'))?.price ?? Math.max(299, (item.price || 899) - 200)}
+                                value={item.price6Inch ?? item.sizeOptions?.find((s) => String(s?.size || '').includes('6') || String(s?.size || '').includes('15'))?.price ?? Math.max(299, (item.price || 899) - 200)}
                                 onChange={(e) => {
                                   const val = parseInt(e.target.value, 10) || 0;
                                   setThreeDItems((prev) =>
@@ -3198,7 +3205,7 @@ export default function AdminPortal({ mode = 'main' }) {
                                 type="number"
                                 className="admin-input-field"
                                 style={{ padding: '0.35rem', fontSize: '0.8rem' }}
-                                value={item.price10Inch ?? item.sizeOptions?.find((s) => s.size.includes('10'))?.price ?? ((item.price || 899) + 400)}
+                                value={item.price10Inch ?? item.sizeOptions?.find((s) => String(s?.size || '').includes('10') || String(s?.size || '').includes('24'))?.price ?? ((item.price || 899) + 400)}
                                 onChange={(e) => {
                                   const val = parseInt(e.target.value, 10) || 0;
                                   setThreeDItems((prev) =>
