@@ -399,7 +399,7 @@ export default function AdminPortal({ mode = 'main' }) {
         range: item.range || '',
         specsText: Array.isArray(item.specs) ? item.specs.filter(Boolean).map((s) => `${s?.label || 'Spec'}: ${s?.val || ''}`).join('\n') : '',
         boxIncludesText: Array.isArray(item.boxIncludes) ? item.boxIncludes.filter(Boolean).join('\n') : '',
-        showSizeChart,
+        showSizeChart: hasSizeChart,
         sizeOptions: loadedSizeOptions
       });
       setEditProductError('');
