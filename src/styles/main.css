@@ -2771,9 +2771,9 @@ footer { background: var(--navy); color: rgba(255,255,255,.8); padding: 5rem 2re
 .admin-modal-overlay {
   position: fixed;
   inset: 0;
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: 999999;
   display: flex;
   align-items: center;

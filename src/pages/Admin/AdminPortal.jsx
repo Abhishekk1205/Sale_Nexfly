@@ -340,67 +340,74 @@ export default function AdminPortal({ mode = 'main' }) {
   const [enlargedOrderPhoto, setEnlargedOrderPhoto] = useState(null);
 
   const handleOpenEditProduct = (item, type) => {
-    setEditingProductTarget({ item, type });
-    const p8 = typeof item.price8Inch === 'number' && item.price8Inch > 0
-      ? item.price8Inch
-      : (typeof item.price === 'number' ? item.price : parseInt(String(item.price || '899').replace(/[^0-9]/g, ''), 10) || 899);
-    const p6 = typeof item.price6Inch === 'number' && item.price6Inch > 0
-      ? item.price6Inch
-      : (item.sizeOptions?.find((s) => String(s?.size || '').includes('6') || String(s?.size || '').includes('15'))?.price || Math.max(299, p8 - 250));
-    const p10 = typeof item.price10Inch === 'number' && item.price10Inch > 0
-      ? item.price10Inch
-      : (item.sizeOptions?.find((s) => String(s?.size || '').includes('10') || String(s?.size || '').includes('24'))?.price || (p8 + 450));
+    try {
+      if (!item) return;
+      setEditingProductTarget({ item, type });
+      const sizeOptsArr = Array.isArray(item.sizeOptions) ? item.sizeOptions : [];
+      const p8 = typeof item.price8Inch === 'number' && item.price8Inch > 0
+        ? item.price8Inch
+        : (typeof item.price === 'number' && Number.isFinite(item.price) ? item.price : parseInt(String(item.price || '899').replace(/[^0-9]/g, ''), 10) || 899);
+      const p6 = typeof item.price6Inch === 'number' && item.price6Inch > 0
+        ? item.price6Inch
+        : (sizeOptsArr.find((s) => String(s?.size || '').includes('6') || String(s?.size || '').includes('15'))?.price || Math.max(299, p8 - 250));
+      const p10 = typeof item.price10Inch === 'number' && item.price10Inch > 0
+        ? item.price10Inch
+        : (sizeOptsArr.find((s) => String(s?.size || '').includes('10') || String(s?.size || '').includes('24'))?.price || (p8 + 450));
 
-    const defaultHasSizeChart = type === '3dstudio' && item.category !== 'Accessories' && item.category !== 'Others';
-    const hasSizeChart = typeof item.showSizeChart === 'boolean' ? item.showSizeChart : defaultHasSizeChart;
-    const loadedSizeOptions = Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0
-      ? item.sizeOptions.map((s) => ({
-          size: s.size || '20cm',
-          unit: s.unit || (String(s.size || '').toLowerCase().includes('inch') ? 'inch' : 'cm'),
-          price: typeof s.price === 'number' ? s.price : (parseInt(String(s.price || 0).replace(/[^0-9]/g, ''), 10) || p8),
-          printTime: s.printTime || '6h 30m',
-          dimension: s.dimension || '',
-          weight: s.weight || '180g'
-        }))
-      : [
-          { size: '15cm', unit: 'cm', price: p6, printTime: '3h 45m', dimension: '15 × 10 × 8 cm', weight: '120g' },
-          { size: '20cm', unit: 'cm', price: p8, printTime: '6h 30m', dimension: '20 × 13 × 10 cm', weight: '240g' },
-          { size: '24cm', unit: 'cm', price: p10, printTime: '11h 15m', dimension: '24 × 16 × 12 cm', weight: '420g' }
-        ];
+      const defaultHasSizeChart = type === '3dstudio' && item.category !== 'Accessories' && item.category !== 'Others';
+      const hasSizeChart = typeof item.showSizeChart === 'boolean' ? item.showSizeChart : defaultHasSizeChart;
+      const loadedSizeOptions = sizeOptsArr.length > 0
+        ? sizeOptsArr.filter(Boolean).map((s) => ({
+            size: s?.size || '20cm',
+            unit: s?.unit || (String(s?.size || '').toLowerCase().includes('inch') ? 'inch' : 'cm'),
+            price: typeof s?.price === 'number' && Number.isFinite(s.price) ? s.price : (parseInt(String(s?.price || 0).replace(/[^0-9]/g, ''), 10) || p8),
+            printTime: s?.printTime || '6h 30m',
+            dimension: s?.dimension || '',
+            weight: s?.weight || '180g'
+          }))
+        : [
+            { size: '15cm', unit: 'cm', price: p6, printTime: '3h 45m', dimension: '15 × 10 × 8 cm', weight: '120g' },
+            { size: '20cm', unit: 'cm', price: p8, printTime: '6h 30m', dimension: '20 × 13 × 10 cm', weight: '240g' },
+            { size: '24cm', unit: 'cm', price: p10, printTime: '11h 15m', dimension: '24 × 16 × 12 cm', weight: '420g' }
+          ];
 
-    const isLitho = item.category?.toLowerCase().includes('litho') || item.name?.toLowerCase().includes('litho');
-    const resolvedInfill = item.infill && item.infill !== '25% Strength'
-      ? item.infill
-      : (isLitho ? '100% Solid Optical Infill' : '15% Strength');
+      const isLitho = String(item.category || '').toLowerCase().includes('litho') || String(item.name || '').toLowerCase().includes('litho');
+      const resolvedInfill = item.infill && item.infill !== '25% Strength'
+        ? item.infill
+        : (isLitho ? '100% Solid Optical Infill' : '15% Strength');
 
-    setEditProductForm({
-      productId: item.productId || item.id || '',
-      name: item.name || '',
-      category: item.category || '',
-      brand: type === 'home' ? (item.badge || 'HOT') : (item.brand || ''),
-      oldPrice: item.oldPrice || '',
-      showInMarquee: item.showInMarquee !== undefined ? item.showInMarquee : true,
-      price: type === '3dstudio' ? p8 : (item.price || 0),
-      price6Inch: p6,
-      price8Inch: p8,
-      price10Inch: p10,
-      quantity: typeof item.quantity === 'number' ? item.quantity : 20,
-      desc: item.desc || '',
-      size: item.size || '20cm',
-      material: item.material || (isLitho ? 'FDM Translucent PLA Optical Lithophane' : 'FDM Precision Tough PLA'),
-      infill: resolvedInfill,
-      printTime: item.printTime || '6h 30m',
-      speed: item.speed || '',
-      flightTime: item.flightTime || '',
-      makerWorldUrl: item.makerWorldUrl || '',
-      range: item.range || '',
-      specsText: Array.isArray(item.specs) ? item.specs.map((s) => `${s.label}: ${s.val}`).join('\n') : '',
-      boxIncludesText: Array.isArray(item.boxIncludes) ? item.boxIncludes.join('\n') : '',
-      showSizeChart,
-      sizeOptions: loadedSizeOptions
-    });
-    setEditProductError('');
-    setEditProductModalOpen(true);
+      setEditProductForm({
+        productId: item.productId || item.id || '',
+        name: item.name || '',
+        category: item.category || item.kitType || '',
+        brand: type === 'home' ? (item.badge || 'HOT') : (item.brand || ''),
+        oldPrice: item.oldPrice || '',
+        showInMarquee: item.showInMarquee !== undefined ? item.showInMarquee : true,
+        price: type === '3dstudio' ? p8 : (item.price || 0),
+        price6Inch: p6,
+        price8Inch: p8,
+        price10Inch: p10,
+        quantity: typeof item.quantity === 'number' ? item.quantity : 20,
+        desc: item.desc || '',
+        size: item.size || '20cm',
+        material: item.material || (isLitho ? 'FDM Translucent PLA Optical Lithophane' : 'FDM Precision Tough PLA'),
+        infill: resolvedInfill,
+        printTime: item.printTime || '6h 30m',
+        speed: item.speed || '',
+        flightTime: item.flightTime || '',
+        makerWorldUrl: item.makerWorldUrl || '',
+        range: item.range || '',
+        specsText: Array.isArray(item.specs) ? item.specs.filter(Boolean).map((s) => `${s?.label || 'Spec'}: ${s?.val || ''}`).join('\n') : '',
+        boxIncludesText: Array.isArray(item.boxIncludes) ? item.boxIncludes.filter(Boolean).join('\n') : '',
+        showSizeChart,
+        sizeOptions: loadedSizeOptions
+      });
+      setEditProductError('');
+      setEditProductModalOpen(true);
+    } catch (err) {
+      console.error('Failed to open edit product modal:', err);
+      showToast(`❌ Could not open editor: ${err?.message || 'Unknown error'}`);
+    }
   };
 
   const handleSaveProductDetails = async (e) => {
