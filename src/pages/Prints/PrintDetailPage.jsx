@@ -376,6 +376,45 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
                   <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Precision rigid thermoplastic</div>
                 </div>
               </div>
+
+              {/* Material & Print Details Table (100% FDM) */}
+              <div
+                style={{
+                  borderRadius: '12px',
+                  border: '1px solid #e2e8f0',
+                  overflow: 'hidden',
+                  marginTop: '1.25rem',
+                  fontSize: '0.84rem'
+                }}
+              >
+                <div style={{ backgroundColor: '#f8faff', padding: '0.75rem 1rem', fontWeight: 800, color: '#0a0f2e', borderBottom: '1px solid #e2e8f0' }}>
+                  🖨️ FDM 3D Manufacturing Specifications
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9', gap: '0.5rem' }}>
+                  <span style={{ color: '#64748b' }}>Printer Architecture:</span>
+                  <span style={{ fontWeight: 600, color: '#0a0f2e' }}>Industrial FDM (Fused Deposition Modeling)</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9', gap: '0.5rem' }}>
+                  <span style={{ color: '#64748b' }}>Extrusion Nozzle:</span>
+                  <span style={{ fontWeight: 600, color: '#0a0f2e' }}>0.4mm High-Precision Brass Nozzle</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9', gap: '0.5rem' }}>
+                  <span style={{ color: '#64748b' }}>Layer Precision:</span>
+                  <span style={{ fontWeight: 600, color: '#0a0f2e' }}>0.2mm Ultra-Fine Detail</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9', gap: '0.5rem' }}>
+                  <span style={{ color: '#64748b' }}>Selected Material:</span>
+                  <span style={{ fontWeight: 600, color: '#0a0f2e' }}>{isLithophane ? 'Translucent Optical PLA' : (item.material || 'FDM Precision Tough PLA')}</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9', gap: '0.5rem' }}>
+                  <span style={{ color: '#64748b' }}>Core Infill / Strength:</span>
+                  <span style={{ fontWeight: 700, color: isLithophane ? '#d97706' : '#0077b6' }}>{densityLabel}</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', gap: '0.5rem' }}>
+                  <span style={{ color: '#64748b' }}>Post-Processing:</span>
+                  <span style={{ fontWeight: 600, color: '#0a0f2e' }}>Support Removal, Heat-Deburred & Quality Verified</span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -701,14 +740,16 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
                     {uploadedPhotoPreview ? '✓ Photo Attached' : 'Required to Proceed'}
                   </span>
                 </div>
+                {/*
                 {photoError && (
                   <div style={{ backgroundColor: '#fee2e2', border: '1px solid #ef4444', color: '#991b1b', padding: '0.5rem 0.75rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.75rem' }}>
                     ⚠️ Please upload your photo first before adding this 3D Model / 3D Lithophane to cart or making an order!
                   </div>
                 )}
+                
                 <p style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: '0.75rem' }}>
                   Upload your picture for a 3D curved lithophane or personalized custom figure. The image will be directly linked with your order so our technicians can prepare your print.
-                </p>
+                </p>*/}
 
                 <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <label
@@ -773,45 +814,6 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
                 </div>
               </div>
             )}
-
-            {/* Material & Print Details Table (100% FDM) */}
-            <div
-              style={{
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0',
-                overflow: 'hidden',
-                marginBottom: '1.75rem',
-                fontSize: '0.84rem'
-              }}
-            >
-              <div style={{ backgroundColor: '#f8faff', padding: '0.75rem 1rem', fontWeight: 800, color: '#0a0f2e', borderBottom: '1px solid #e2e8f0' }}>
-                🖨️ FDM 3D Manufacturing Specifications
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9' }}>
-                <span style={{ color: '#64748b' }}>Printer Architecture:</span>
-                <span style={{ fontWeight: 600, color: '#0a0f2e' }}>Industrial FDM (Fused Deposition Modeling)</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9' }}>
-                <span style={{ color: '#64748b' }}>Extrusion Nozzle:</span>
-                <span style={{ fontWeight: 600, color: '#0a0f2e' }}>0.4mm High-Precision Brass Nozzle</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9' }}>
-                <span style={{ color: '#64748b' }}>Layer Precision:</span>
-                <span style={{ fontWeight: 600, color: '#0a0f2e' }}>0.2mm Ultra-Fine Detail</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9' }}>
-                <span style={{ color: '#64748b' }}>Selected Material:</span>
-                <span style={{ fontWeight: 600, color: '#0a0f2e' }}>{isLithophane ? 'Translucent Optical PLA' : (item.material || 'FDM Precision Tough PLA')}</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem', borderBottom: '1px solid #f1f5f9' }}>
-                <span style={{ color: '#64748b' }}>Core Infill / Strength:</span>
-                <span style={{ fontWeight: 700, color: isLithophane ? '#d97706' : '#0077b6' }}>{densityLabel}</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.65rem 1rem' }}>
-                <span style={{ color: '#64748b' }}>Post-Processing:</span>
-                <span style={{ fontWeight: 600, color: '#0a0f2e' }}>Support Removal, Heat-Deburred & Quality Verified</span>
-              </div>
-            </div>
 
             {/* 3D Studio Coupon Code Box */}
             <div
