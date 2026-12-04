@@ -28,7 +28,7 @@ import {
   FileCode
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { get3DStudioItems, submitCustom3DPrintQuery } from '../../services/firebase';
+import { get3DStudioItems, submitCustom3DPrintQuery, get3DCoupons, validate3DCoupon } from '../../services/firebase';
 import ImageSlider from '../../components/ImageSlider/ImageSlider';
 
 const CATEGORIES = [
@@ -107,10 +107,13 @@ export default function PrintsPage({ onOpenQuote, onAddToCart }) {
     material: 'PLA+ (Precision Standard)',
     infill: '25% Standard Strength',
     color: 'Black / White / Custom',
+    couponCode: '',
     notes: ''
   });
   const [stlSubmitting, setStlSubmitting] = useState(false);
   const [stlSuccess, setStlSuccess] = useState(null);
+  const [coupons3D, setCoupons3D] = useState([]);
+  const [stlCouponStatus, setStlCouponStatus] = useState({ type: '', text: '' });
 
   const handleStlFileChange = (e) => {
     const file = e.target.files && e.target.files[0];
@@ -163,8 +166,10 @@ export default function PrintsPage({ onOpenQuote, onAddToCart }) {
         material: 'PLA+ (Precision Standard)',
         infill: '25% Standard Strength',
         color: 'Black / White / Custom',
+        couponCode: '',
         notes: ''
       });
+      setStlCouponStatus({ type: '', text: '' });
     } catch (err) {
       console.error('Error submitting custom 3D print query:', err);
       alert('Failed to submit query. Please try again.');
@@ -190,8 +195,12 @@ export default function PrintsPage({ onOpenQuote, onAddToCart }) {
     const fetchItems = async () => {
       setLoading(true);
       try {
-        const data = await get3DStudioItems();
+        const [data, cpnList] = await Promise.all([
+          get3DStudioItems(),
+          get3DCoupons()
+        ]);
         setItems(Array.isArray(data) ? data.filter((it) => !it.hidden) : []);
+        setCoupons3D(Array.isArray(cpnList) ? cpnList : []);
       } catch (e) {
         console.error('Error fetching 3D Studio catalog:', e);
       } finally {
@@ -230,6 +239,7 @@ export default function PrintsPage({ onOpenQuote, onAddToCart }) {
         productId: item.productId || item.id,
         name: item.name,
         category: item.category || '3D Studio',
+        is3DProduct: true,
         size: chosenSize || item.size || '8 inch',
         price: numPrice,
         quantity: 1,
@@ -1207,6 +1217,49 @@ export default function PrintsPage({ onOpenQuote, onAddToCart }) {
                       style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '0.86rem', outline: 'none' }}
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                    🎟️ 3D Printing Coupon Code (Optional)
+                  </label>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      placeholder="Enter 3D coupon code (e.g. NAVI3D20)"
+                      value={customStlForm.couponCode || ''}
+                      onChange={(e) => {
+                        const val = e.target.value.toUpperCase();
+                        setCustomStlForm((prev) => ({ ...prev, couponCode: val }));
+                        if (!val.trim()) setStlCouponStatus({ type: '', text: '' });
+                      }}
+                      style={{ flex: 1, minWidth: '200px', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.4)', background: 'rgba(16,185,129,0.08)', color: '#34d399', fontFamily: 'monospace', fontWeight: 800, fontSize: '0.86rem', outline: 'none' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = validate3DCoupon(customStlForm.couponCode, coupons3D);
+                        if (!res.valid) {
+                          setStlCouponStatus({ type: 'error', text: res.error });
+                        } else {
+                          setCustomStlForm((prev) => ({ ...prev, couponCode: res.coupon.code }));
+                          setStlCouponStatus({
+                            type: 'success',
+                            text: `Applied ${res.coupon.code}: ${res.coupon.discountType === 'flat' ? `₹${res.coupon.discountValue} OFF` : `${res.coupon.discountValue}% OFF`} on your 3D Print order!`
+                          });
+                        }
+                      }}
+                      style={{ padding: '0.65rem 1.1rem', borderRadius: '8px', border: 'none', background: '#10b981', color: '#022c22', fontWeight: 800, fontSize: '0.84rem', cursor: 'pointer' }}
+                    >
+                      Verify Coupon
+                    </button>
+                  </div>
+                  {stlCouponStatus.text && (
+                    <div style={{ marginTop: '0.35rem', fontSize: '0.78rem', fontWeight: 700, color: stlCouponStatus.type === 'success' ? '#34d399' : '#f87171' }}>
+                      {stlCouponStatus.type === 'success' ? '✅ ' : '⚠️ '}
+                      {stlCouponStatus.text}
+                    </div>
+                  )}
                 </div>
 
                 <div>

@@ -3330,6 +3330,127 @@ export async function deletePBrothersProduct(id) {
   return true;
 }
 
+// ── 3D Studio & Printing Coupon Codes (Only 3D Products) ──────
+const THREE_D_COUPONS_KEY = 'navidron_3d_coupons';
+
+export async function get3DCoupons() {
+  try {
+    const cloudList = await readFirestoreCollection('Coupons3D');
+    if (Array.isArray(cloudList) && cloudList.length > 0) {
+      localStorage.setItem(THREE_D_COUPONS_KEY, JSON.stringify(cloudList));
+      return cloudList;
+    }
+  } catch (e) {
+    console.warn('get3DCoupons Firestore fallback:', e?.message || e);
+  }
+
+  const cached = localStorage.getItem(THREE_D_COUPONS_KEY);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed)) return parsed;
+    } catch (e) {}
+  }
+  return [];
+}
+
+export async function save3DCoupon(coupon) {
+  const cleanCode = String(coupon?.code || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!cleanCode) {
+    throw new Error('Coupon code cannot be empty.');
+  }
+  const discountType = coupon?.discountType === 'flat' ? 'flat' : 'percent';
+  const rawVal = typeof coupon?.discountValue === 'number' && Number.isFinite(coupon.discountValue)
+    ? coupon.discountValue
+    : parseFloat(String(coupon?.discountValue || '0').replace(/[^0-9.]/g, '')) || 0;
+  if (rawVal <= 0) {
+    throw new Error('Discount value must be greater than 0.');
+  }
+  const discountValue = discountType === 'percent' ? Math.min(100, Math.round(rawVal)) : Math.round(rawVal);
+  const id = coupon?.id || `cpn-${cleanCode.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now()}`;
+
+  const cleanCoupon = {
+    id,
+    code: cleanCode,
+    discountType,
+    discountValue,
+    description: String(coupon?.description || '').trim(),
+    active: coupon?.active !== false,
+    scope: '3d_only',
+    updatedAt: new Date().toISOString()
+  };
+
+  const saved = await writeFirestoreDoc('Coupons3D', id, cleanCoupon);
+  if (!saved) {
+    throw new Error('Failed to save 3D coupon to Firestore. Check network or permissions.');
+  }
+
+  const current = await get3DCoupons();
+  const updated = [cleanCoupon, ...current.filter((c) => c.id !== id)];
+  localStorage.setItem(THREE_D_COUPONS_KEY, JSON.stringify(updated));
+  return cleanCoupon;
+}
+
+export async function delete3DCoupon(id) {
+  await deleteFirestoreDoc('Coupons3D', id);
+  const current = await get3DCoupons();
+  const updated = current.filter((c) => c.id !== id);
+  localStorage.setItem(THREE_D_COUPONS_KEY, JSON.stringify(updated));
+  return true;
+}
+
+export function is3DProductItem(item) {
+  if (!item) return false;
+  if (item.is3DProduct === true) return true;
+  const idStr = String(item.id || '').toLowerCase();
+  const prodIdStr = String(item.productId || '').toLowerCase();
+  const catStr = String(item.category || '').toLowerCase();
+  const brandStr = String(item.brand || '').toLowerCase();
+  const matStr = String(item.material || '').toLowerCase();
+
+  if (idStr.startsWith('3d-') || prodIdStr.startsWith('3d')) return true;
+  if (brandStr.includes('3d')) return true;
+  if (matStr.includes('pla') || matStr.includes('fdm') || matStr.includes('lithophane')) return true;
+  if (
+    catStr.includes('3d') ||
+    catStr.includes('litho') ||
+    catStr.includes('anime') ||
+    catStr.includes('game character') ||
+    catStr.includes('movie character')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function validate3DCoupon(rawCode, couponsList = []) {
+  const code = String(rawCode || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!code) {
+    return { valid: false, coupon: null, error: 'Please enter a coupon code.' };
+  }
+  const match = (Array.isArray(couponsList) ? couponsList : []).find(
+    (c) => String(c?.code || '').trim().toUpperCase() === code
+  );
+  if (!match) {
+    return { valid: false, coupon: null, error: 'Invalid coupon code.' };
+  }
+  if (match.active === false) {
+    return { valid: false, coupon: null, error: 'This coupon code is currently paused.' };
+  }
+  return { valid: true, coupon: match, error: '' };
+}
+
+export function calculate3DCouponDiscount(coupon, eligibleAmount) {
+  if (!coupon || coupon.active === false || !eligibleAmount || eligibleAmount <= 0) return 0;
+  const val = Number(coupon.discountValue) || 0;
+  if (val <= 0) return 0;
+  if (coupon.discountType === 'flat') {
+    return Math.min(eligibleAmount, Math.round(val));
+  }
+  const pct = Math.min(100, Math.max(0, val));
+  return Math.min(eligibleAmount, Math.round((eligibleAmount * pct) / 100));
+}
+
 // ── Bills / Invoices Services ─────────────────────────────────
 export async function getUserBills(uidOrUser = 'guest_user') {
   const orders = await getUserOrders(uidOrUser);

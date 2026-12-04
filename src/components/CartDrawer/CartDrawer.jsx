@@ -16,7 +16,14 @@ import {
   Receipt
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { createGlobalOrder, clearUserCart } from '../../services/firebase';
+import {
+  createGlobalOrder,
+  clearUserCart,
+  get3DCoupons,
+  validate3DCoupon,
+  is3DProductItem,
+  calculate3DCouponDiscount
+} from '../../services/firebase';
 
 export default function CartDrawer({
   isOpen,
@@ -44,6 +51,34 @@ export default function CartDrawer({
   const [addressError, setAddressError] = useState('');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(null);
+  const [coupons3D, setCoupons3D] = useState([]);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponFeedback, setCouponFeedback] = useState({ type: '', text: '' });
+
+  // Fetch 3D coupons whenever drawer opens & auto-apply saved 3D coupon if valid
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    get3DCoupons().then((list) => {
+      if (!active) return;
+      const safeList = Array.isArray(list) ? list : [];
+      setCoupons3D(safeList);
+      const savedCode = localStorage.getItem('navidron_applied_3d_coupon');
+      if (savedCode) {
+        const res = validate3DCoupon(savedCode, safeList);
+        if (res.valid) {
+          setAppliedCoupon(res.coupon);
+          setCouponInput(res.coupon.code);
+          setCouponFeedback({
+            type: 'success',
+            text: `Coupon ${res.coupon.code} applied (${res.coupon.discountType === 'flat' ? `₹${res.coupon.discountValue} OFF` : `${res.coupon.discountValue}% OFF`} on 3D Products)!`
+          });
+        }
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [isOpen]);
 
   // Auto-select saved address if available; otherwise prompt to input address
   useEffect(() => {
@@ -86,11 +121,51 @@ export default function CartDrawer({
     return sum + rawPrice * (item.quantity || 1);
   }, 0);
 
+  const eligible3DSubtotal = cart.reduce((sum, item) => {
+    if (!is3DProductItem(item)) return sum;
+    const rawPrice = typeof item.price === 'number'
+      ? item.price
+      : parseInt(String(item.price).replace(/[^0-9]/g, ''), 10) || 0;
+    return sum + rawPrice * (item.quantity || 1);
+  }, 0);
+
+  const couponDiscount = calculate3DCouponDiscount(appliedCoupon, eligible3DSubtotal);
+  const discountedSubtotal = Math.max(0, subtotal - couponDiscount);
+
+  const handleApplyCartCoupon = () => {
+    const res = validate3DCoupon(couponInput, coupons3D);
+    if (!res.valid) {
+      setAppliedCoupon(null);
+      localStorage.removeItem('navidron_applied_3d_coupon');
+      setCouponFeedback({ type: 'error', text: res.error });
+      return;
+    }
+    if (eligible3DSubtotal <= 0) {
+      setAppliedCoupon(null);
+      setCouponFeedback({ type: 'error', text: 'This coupon is valid only on 3D Studio & 3D Printing products.' });
+      return;
+    }
+    setAppliedCoupon(res.coupon);
+    setCouponInput(res.coupon.code);
+    localStorage.setItem('navidron_applied_3d_coupon', res.coupon.code);
+    setCouponFeedback({
+      type: 'success',
+      text: `Coupon ${res.coupon.code} applied (${res.coupon.discountType === 'flat' ? `₹${res.coupon.discountValue} OFF` : `${res.coupon.discountValue}% OFF`} on 3D Products)!`
+    });
+  };
+
+  const handleRemoveCartCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponFeedback({ type: '', text: '' });
+    localStorage.removeItem('navidron_applied_3d_coupon');
+  };
+
   // Delivery Rule: ₹169 per order via BlueDart. FREE if order subtotal is Rs 1,000 or above.
-  const isFreeDelivery = subtotal >= 1000;
+  const isFreeDelivery = discountedSubtotal >= 1000;
   const deliveryFee = cart.length > 0 ? (isFreeDelivery ? 0 : 169) : 0;
-  const gstAmount = Math.round((subtotal + deliveryFee) * 0.18);
-  const totalAmount = subtotal + deliveryFee + gstAmount;
+  const gstAmount = Math.round((discountedSubtotal + deliveryFee) * 0.18);
+  const totalAmount = discountedSubtotal + deliveryFee + gstAmount;
   const advanceAmount = paymentMethod === 'cod_10' ? Math.round(totalAmount * 0.10) : totalAmount;
   const codRemaining = paymentMethod === 'cod_10' ? Math.max(0, totalAmount - advanceAmount) : 0;
 
@@ -210,7 +285,11 @@ export default function CartDrawer({
         quantity: it.quantity || 1,
         image: it.image || '/images/fpv_racing_drone.jpg'
       })),
-      subtotal: subtotal,
+      originalSubtotal: subtotal,
+      couponCode: appliedCoupon && couponDiscount > 0 ? appliedCoupon.code : null,
+      couponDiscount: couponDiscount,
+      eligible3DSubtotal: eligible3DSubtotal,
+      subtotal: discountedSubtotal,
       deliveryFee: deliveryFee,
       gstAmount: gstAmount,
       gstRate: '18%',
@@ -232,6 +311,10 @@ export default function CartDrawer({
     try {
       await createGlobalOrder(orderPayload);
       await clearUserCart(user?.id || user?.uid || 'guest_user');
+      localStorage.removeItem('navidron_applied_3d_coupon');
+      setAppliedCoupon(null);
+      setCouponInput('');
+      setCouponFeedback({ type: '', text: '' });
       if (onClearCart) onClearCart();
 
       try {
@@ -482,6 +565,65 @@ export default function CartDrawer({
 
             {/* Simple Cart Footer */}
             <div className="cart-drawer-footer">
+              {/* 3D Studio & Printing Coupon Code Input */}
+              <div style={{ marginBottom: '0.75rem', padding: '0.6rem 0.75rem', borderRadius: '8px', background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#065f46' }}>
+                    🎟️ 3D Studio Coupon Code
+                  </span>
+                  <span style={{ fontSize: '0.66rem', fontWeight: 700, color: '#047857' }}>Only 3D Products</span>
+                </div>
+                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleApplyCartCoupon();
+                      }
+                    }}
+                    placeholder="Enter 3D coupon code"
+                    style={{
+                      flex: 1,
+                      padding: '0.42rem 0.6rem',
+                      borderRadius: '6px',
+                      border: '1px solid #86efac',
+                      fontFamily: 'monospace',
+                      fontWeight: 800,
+                      fontSize: '0.8rem',
+                      color: '#064e3b',
+                      textTransform: 'uppercase',
+                      outline: 'none'
+                    }}
+                  />
+                  {appliedCoupon ? (
+                    <button
+                      type="button"
+                      onClick={handleRemoveCartCoupon}
+                      style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px solid #fca5a5', background: '#fef2f2', color: '#dc2626', fontWeight: 800, fontSize: '0.75rem', cursor: 'pointer' }}
+                    >
+                      Remove
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleApplyCartCoupon}
+                      style={{ padding: '0.42rem 0.85rem', borderRadius: '6px', border: 'none', background: '#10b981', color: '#fff', fontWeight: 800, fontSize: '0.76rem', cursor: 'pointer' }}
+                    >
+                      Apply
+                    </button>
+                  )}
+                </div>
+                {couponFeedback.text && (
+                  <div style={{ marginTop: '0.3rem', fontSize: '0.72rem', fontWeight: 700, color: couponFeedback.type === 'success' ? '#047857' : '#dc2626' }}>
+                    {couponFeedback.type === 'success' ? '✅ ' : '⚠️ '}
+                    {couponFeedback.text}
+                  </div>
+                )}
+              </div>
+
               <div
                 style={{
                   marginBottom: '0.75rem',
@@ -497,15 +639,22 @@ export default function CartDrawer({
               >
                 {isFreeDelivery
                   ? '🎉 FREE BlueDart Shipping Unlocked! (Above ₹1,000)'
-                  : `🚚 Add ₹${(1000 - subtotal).toLocaleString('en-IN')} more for FREE BlueDart Shipping`}
+                  : `🚚 Add ₹${(1000 - discountedSubtotal).toLocaleString('en-IN')} more for FREE BlueDart Shipping`}
               </div>
+
+              {couponDiscount > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', fontSize: '0.82rem', color: '#059669', fontWeight: 800 }}>
+                  <span>3D Coupon Discount ({appliedCoupon?.code}):</span>
+                  <span>-₹{couponDiscount.toLocaleString('en-IN')}</span>
+                </div>
+              )}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
                 <span style={{ color: '#475569', fontWeight: 700, fontSize: '0.92rem' }}>
                   Subtotal ({totalItems} {totalItems === 1 ? 'item' : 'items'}):
                 </span>
                 <span style={{ fontFamily: 'var(--font-head)', fontSize: '1.35rem', color: 'var(--navy)', fontWeight: 900 }}>
-                  ₹{subtotal.toLocaleString('en-IN')}
+                  ₹{discountedSubtotal.toLocaleString('en-IN')}
                 </span>
               </div>
 
@@ -807,6 +956,12 @@ export default function CartDrawer({
                     <span>Items Subtotal (Excl. GST):</span>
                     <span style={{ fontWeight: 700, color: '#0f172a' }}>₹{subtotal.toLocaleString('en-IN')}</span>
                   </div>
+                  {couponDiscount > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669', fontWeight: 800, marginBottom: '0.3rem' }}>
+                      <span>3D Coupon Discount ({appliedCoupon?.code}):</span>
+                      <span>-₹{couponDiscount.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', marginBottom: '0.3rem' }}>
                     <span>BlueDart Shipping:</span>
                     <span style={{ fontWeight: 800, color: deliveryFee === 0 ? '#16a34a' : '#0f172a' }}>

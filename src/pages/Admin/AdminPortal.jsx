@@ -68,6 +68,9 @@ import {
   get3DStudioItems,
   save3DStudioItem,
   delete3DStudioItem,
+  get3DCoupons,
+  save3DCoupon,
+  delete3DCoupon,
   getDroneAccessories,
   saveDroneAccessory,
   deleteDroneAccessory,
@@ -262,6 +265,16 @@ export default function AdminPortal({ mode = 'main' }) {
   const [homeProducts, setHomeProducts] = useState([]);
   const [uavCustomOrders, setUavCustomOrders] = useState([]);
   const [custom3DPrints, setCustom3DPrints] = useState([]);
+  const [coupons3D, setCoupons3D] = useState([]);
+  const [couponPanelOpen, setCouponPanelOpen] = useState(true);
+  const [couponForm, setCouponForm] = useState({
+    id: '',
+    code: '',
+    discountType: 'percent',
+    discountValue: '',
+    description: '',
+    active: true
+  });
   const [usersList, setUsersList] = useState([]);
 
   // Sub-tabs & filters
@@ -644,6 +657,63 @@ export default function AdminPortal({ mode = 'main' }) {
     setShowAddModal(true);
   };
 
+  const handleSaveCoupon3D = async (e) => {
+    if (e) e.preventDefault();
+    setActionLoading(true);
+    try {
+      const saved = await save3DCoupon(couponForm);
+      setCoupons3D((prev) => [saved, ...prev.filter((c) => c.id !== saved.id)]);
+      showToast(couponForm.id ? `🎟️ Updated 3D coupon "${saved.code}"!` : `🎟️ Created 3D coupon "${saved.code}"!`);
+      setCouponForm({ id: '', code: '', discountType: 'percent', discountValue: '', description: '', active: true });
+    } catch (err) {
+      showToast(`❌ Coupon error: ${err?.message || 'Could not save coupon.'}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleEditCoupon3D = (cpn) => {
+    setCouponPanelOpen(true);
+    setCouponForm({
+      id: cpn.id || '',
+      code: cpn.code || '',
+      discountType: cpn.discountType === 'flat' ? 'flat' : 'percent',
+      discountValue: cpn.discountValue ?? '',
+      description: cpn.description || '',
+      active: cpn.active !== false
+    });
+  };
+
+  const handleToggleCoupon3D = async (cpn) => {
+    setActionLoading(true);
+    try {
+      const saved = await save3DCoupon({ ...cpn, active: cpn.active === false });
+      setCoupons3D((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
+      showToast(saved.active ? `✅ Coupon "${saved.code}" activated.` : `⏸️ Coupon "${saved.code}" paused.`);
+    } catch (err) {
+      showToast(`❌ Error toggling coupon: ${err?.message || 'Failed'}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDeleteCoupon3D = async (id) => {
+    if (!window.confirm('Delete this 3D Studio & Printing coupon code?')) return;
+    setActionLoading(true);
+    try {
+      await delete3DCoupon(id);
+      setCoupons3D((prev) => prev.filter((c) => c.id !== id));
+      if (couponForm.id === id) {
+        setCouponForm({ id: '', code: '', discountType: 'percent', discountValue: '', description: '', active: true });
+      }
+      showToast('🗑️ Coupon code deleted.');
+    } catch (err) {
+      showToast(`❌ Error deleting coupon: ${err?.message || 'Failed'}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3800);
@@ -653,18 +723,20 @@ export default function AdminPortal({ mode = 'main' }) {
     setLoading(true);
     try {
       if (mode === 'products') {
-        const [prints, parts, kits, uavs, homeProds] = await Promise.all([
+        const [prints, parts, kits, uavs, homeProds, cpnList] = await Promise.all([
           get3DStudioItems(),
           getDroneAccessories(),
           getRoboticsKits(),
           getUAVPreBuilt(),
-          getHomeProducts()
+          getHomeProducts(),
+          get3DCoupons()
         ]);
         setThreeDItems(prints || []);
         setDroneParts(parts || []);
         setRoboticsKits(kits || []);
         setUavPreBuilt(uavs || []);
         setHomeProducts(homeProds || []);
+        setCoupons3D(cpnList || []);
       } else if (mode === 'orders') {
         const [ords, customs, stlQueries] = await Promise.all([
           getAllOrders(),
@@ -675,7 +747,7 @@ export default function AdminPortal({ mode = 'main' }) {
         setUavCustomOrders(customs || []);
         setCustom3DPrints(stlQueries || []);
       } else {
-        const [ords, prints, parts, kits, uavs, customs, usrs, homeProds, stlQueries] = await Promise.all([
+        const [ords, prints, parts, kits, uavs, customs, usrs, homeProds, stlQueries, cpnList] = await Promise.all([
           getAllOrders(),
           get3DStudioItems(),
           getDroneAccessories(),
@@ -684,7 +756,8 @@ export default function AdminPortal({ mode = 'main' }) {
           getUAVCustomOrders(),
           getAllUsers(),
           getHomeProducts(),
-          getCustom3DPrintQueries()
+          getCustom3DPrintQueries(),
+          get3DCoupons()
         ]);
         setOrders(ords || []);
         setThreeDItems(prints || []);
@@ -695,6 +768,7 @@ export default function AdminPortal({ mode = 'main' }) {
         setUsersList(usrs || []);
         setHomeProducts(homeProds || []);
         setCustom3DPrints(stlQueries || []);
+        setCoupons3D(cpnList || []);
       }
     } catch (err) {
       console.error('Error loading admin portal data:', err);
@@ -3071,6 +3145,170 @@ export default function AdminPortal({ mode = 'main' }) {
                       <Plus size={16} /> Add 3D Figure
                     </button>
                   </div>
+                </div>
+
+                {/* ── 3D STUDIO & PRINTING COUPON CODES (ONLY 3D PRODUCTS) ── */}
+                <div style={{ background: 'rgba(15, 23, 42, 0.85)', border: '1.5px solid rgba(16, 185, 129, 0.35)', borderRadius: '14px', padding: '1rem 1.15rem', marginBottom: '1.25rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <div>
+                      <h3 style={{ margin: 0, color: '#fff', fontSize: '1.02rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        🎟️ 3D Studio &amp; Printing Coupon Codes
+                        <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '999px', background: 'rgba(16, 185, 129, 0.16)', color: '#34d399', border: '1px solid rgba(16,185,129,0.4)' }}>
+                          Only 3D Products ({coupons3D.length})
+                        </span>
+                      </h3>
+                      <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
+                        Create, edit, pause, or delete promo codes. Automatically applies only to 3D Studio &amp; 3D Printing products.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCouponPanelOpen((o) => !o)}
+                      style={{ padding: '0.38rem 0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.06)', color: '#e2e8f0', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      {couponPanelOpen ? 'Hide Coupons' : 'Manage Coupons'}
+                    </button>
+                  </div>
+
+                  {couponPanelOpen && (
+                    <div style={{ marginTop: '0.9rem' }}>
+                      <form onSubmit={handleSaveCoupon3D} style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 1fr) minmax(130px, 0.9fr) minmax(110px, 0.8fr) minmax(160px, 1.5fr) auto', gap: '0.6rem', alignItems: 'end', marginBottom: '0.9rem' }}>
+                        <div>
+                          <label style={{ fontSize: '0.7rem', color: '#cbd5e1', fontWeight: 700, display: 'block', marginBottom: '3px' }}>Coupon Code *</label>
+                          <input
+                            type="text"
+                            required
+                            className="admin-input-field"
+                            style={{ textTransform: 'uppercase', fontFamily: 'monospace', fontWeight: 800, color: '#34d399', padding: '0.45rem 0.65rem', fontSize: '0.84rem' }}
+                            value={couponForm.code}
+                            onChange={(e) => setCouponForm((prev) => ({ ...prev, code: e.target.value.toUpperCase() }))}
+                            placeholder="e.g. NAVI3D20"
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '0.7rem', color: '#cbd5e1', fontWeight: 700, display: 'block', marginBottom: '3px' }}>Discount Type</label>
+                          <select
+                            className="admin-input-field"
+                            style={{ padding: '0.45rem 0.55rem', fontSize: '0.82rem' }}
+                            value={couponForm.discountType}
+                            onChange={(e) => setCouponForm((prev) => ({ ...prev, discountType: e.target.value }))}
+                          >
+                            <option value="percent">Percentage (%)</option>
+                            <option value="flat">Flat Off (₹)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '0.7rem', color: '#cbd5e1', fontWeight: 700, display: 'block', marginBottom: '3px' }}>
+                            {couponForm.discountType === 'flat' ? 'Amount (₹) *' : 'Discount (%) *'}
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            max={couponForm.discountType === 'percent' ? 100 : undefined}
+                            required
+                            className="admin-input-field"
+                            style={{ padding: '0.45rem 0.65rem', fontSize: '0.84rem' }}
+                            value={couponForm.discountValue}
+                            onChange={(e) => setCouponForm((prev) => ({ ...prev, discountValue: e.target.value }))}
+                            placeholder={couponForm.discountType === 'flat' ? '150' : '20'}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '0.7rem', color: '#cbd5e1', fontWeight: 700, display: 'block', marginBottom: '3px' }}>Note / Description</label>
+                          <input
+                            type="text"
+                            className="admin-input-field"
+                            style={{ padding: '0.45rem 0.65rem', fontSize: '0.82rem' }}
+                            value={couponForm.description}
+                            onChange={(e) => setCouponForm((prev) => ({ ...prev, description: e.target.value }))}
+                            placeholder="e.g. Festive 3D Print Offer"
+                          />
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.4rem' }}>
+                          <button
+                            type="submit"
+                            disabled={actionLoading}
+                            style={{ padding: '0.5rem 0.95rem', borderRadius: '8px', border: 'none', background: '#10b981', color: '#022c22', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                          >
+                            {couponForm.id ? 'Update Coupon' : '+ Create Coupon'}
+                          </button>
+                          {couponForm.id && (
+                            <button
+                              type="button"
+                              onClick={() => setCouponForm({ id: '', code: '', discountType: 'percent', discountValue: '', description: '', active: true })}
+                              style={{ padding: '0.5rem 0.7rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: '#cbd5e1', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
+                            >
+                              Cancel
+                            </button>
+                          )}
+                        </div>
+                      </form>
+
+                      {coupons3D.length === 0 ? (
+                        <div style={{ fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic' }}>
+                          No 3D coupon codes created yet. Create one above so customers can apply discounts on 3D Studio &amp; 3D Printing.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+                          {coupons3D.map((cpn) => (
+                            <div
+                              key={cpn.id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.65rem',
+                                padding: '0.5rem 0.75rem',
+                                borderRadius: '10px',
+                                background: cpn.active !== false ? 'rgba(16, 185, 129, 0.1)' : 'rgba(148, 163, 184, 0.08)',
+                                border: `1px solid ${cpn.active !== false ? 'rgba(16, 185, 129, 0.4)' : 'rgba(148, 163, 184, 0.25)'}`
+                              }}
+                            >
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                  <span style={{ fontFamily: 'monospace', fontWeight: 900, fontSize: '0.9rem', color: cpn.active !== false ? '#34d399' : '#94a3b8' }}>
+                                    {cpn.code}
+                                  </span>
+                                  <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#fff', background: 'rgba(0,200,255,0.2)', padding: '1px 6px', borderRadius: '4px' }}>
+                                    {cpn.discountType === 'flat' ? `₹${cpn.discountValue} OFF` : `${cpn.discountValue}% OFF`}
+                                  </span>
+                                  {cpn.active === false && (
+                                    <span style={{ fontSize: '0.68rem', color: '#fbbf24', fontWeight: 700 }}>PAUSED</span>
+                                  )}
+                                </div>
+                                {cpn.description && (
+                                  <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '1px' }}>{cpn.description}</div>
+                                )}
+                              </div>
+
+                              <div style={{ display: 'flex', gap: '0.3rem', marginLeft: '0.35rem' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditCoupon3D(cpn)}
+                                  style={{ padding: '3px 7px', borderRadius: '5px', border: '1px solid rgba(0,200,255,0.4)', background: 'rgba(0,200,255,0.1)', color: 'var(--neon)', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleCoupon3D(cpn)}
+                                  style={{ padding: '3px 7px', borderRadius: '5px', border: '1px solid rgba(251,191,36,0.4)', background: 'rgba(251,191,36,0.1)', color: '#fbbf24', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                  {cpn.active !== false ? 'Pause' : 'Activate'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteCoupon3D(cpn.id)}
+                                  style={{ padding: '3px 7px', borderRadius: '5px', border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.12)', color: '#f87171', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="admin-items-grid">

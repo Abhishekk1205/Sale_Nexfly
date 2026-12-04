@@ -17,7 +17,7 @@ import {
   Shield
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { get3DStudioItems, INITIAL_3D_STUDIO } from '../../services/firebase';
+import { get3DStudioItems, INITIAL_3D_STUDIO, get3DCoupons, validate3DCoupon, calculate3DCouponDiscount } from '../../services/firebase';
 import ImageSlider from '../../components/ImageSlider/ImageSlider';
 
 export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
@@ -33,6 +33,32 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
   const [photoError, setPhotoError] = useState(false);
   const [engravingText, setEngravingText] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [coupons3D, setCoupons3D] = useState([]);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponFeedback, setCouponFeedback] = useState({ type: '', text: '' });
+
+  useEffect(() => {
+    let active = true;
+    get3DCoupons().then((list) => {
+      if (!active) return;
+      const safeList = Array.isArray(list) ? list : [];
+      setCoupons3D(safeList);
+      const savedCode = localStorage.getItem('navidron_applied_3d_coupon');
+      if (savedCode) {
+        const res = validate3DCoupon(savedCode, safeList);
+        if (res.valid) {
+          setAppliedCoupon(res.coupon);
+          setCouponInput(res.coupon.code);
+          setCouponFeedback({
+            type: 'success',
+            text: `Coupon ${res.coupon.code} applied (${res.coupon.discountType === 'flat' ? `₹${res.coupon.discountValue} OFF` : `${res.coupon.discountValue}% OFF`})!`
+          });
+        }
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -172,6 +198,33 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
     }
   };
 
+  const handleApplyCoupon = () => {
+    const res = validate3DCoupon(couponInput, coupons3D);
+    if (!res.valid) {
+      setAppliedCoupon(null);
+      localStorage.removeItem('navidron_applied_3d_coupon');
+      setCouponFeedback({ type: 'error', text: res.error });
+      return;
+    }
+    setAppliedCoupon(res.coupon);
+    setCouponInput(res.coupon.code);
+    localStorage.setItem('navidron_applied_3d_coupon', res.coupon.code);
+    setCouponFeedback({
+      type: 'success',
+      text: `Coupon ${res.coupon.code} applied (${res.coupon.discountType === 'flat' ? `₹${res.coupon.discountValue} OFF` : `${res.coupon.discountValue}% OFF`})!`
+    });
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponFeedback({ type: '', text: '' });
+    localStorage.removeItem('navidron_applied_3d_coupon');
+  };
+
+  const couponDiscount = calculate3DCouponDiscount(appliedCoupon, totalPrice);
+  const finalDiscountedTotal = Math.max(0, totalPrice - couponDiscount);
+
   const handleAddToCart = () => {
     if (isOutOfStock) return;
     if (isPhotoUploadSupported && !uploadedPhotoPreview) {
@@ -187,6 +240,10 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
       ? 'Translucent Optical PLA'
       : (item.material || 'FDM Precision Tough PLA');
 
+    if (appliedCoupon?.code) {
+      localStorage.setItem('navidron_applied_3d_coupon', appliedCoupon.code);
+    }
+
     if (onAddToCart) {
       onAddToCart({
         id: `${item.id}-${currentOption.size.replace(/[^a-zA-Z0-9]/g, '')}`,
@@ -194,6 +251,7 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
         name: item.name,
         category: item.category || '3D Studio',
         brand: item.brand || 'P_Brothers × NaviDron 3D',
+        is3DProduct: true,
         size: currentOption.size,
         strength: densityLabel,
         infill: densityPercent,
@@ -755,6 +813,93 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
               </div>
             </div>
 
+            {/* 3D Studio Coupon Code Box */}
+            <div
+              style={{
+                padding: '1rem 1.15rem',
+                borderRadius: '14px',
+                backgroundColor: '#f0fdf4',
+                border: '1.5px solid #bbf7d0',
+                marginBottom: '1.15rem'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.55rem' }}>
+                <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#065f46' }}>
+                  🎟️ Have a 3D Studio &amp; Printing Coupon Code?
+                </span>
+                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#047857', background: '#d1fae5', padding: '2px 8px', borderRadius: '999px' }}>
+                  Valid on 3D Products
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleApplyCoupon();
+                    }
+                  }}
+                  placeholder="Enter coupon code (e.g. NAVI3D20)"
+                  style={{
+                    flex: 1,
+                    padding: '0.55rem 0.85rem',
+                    borderRadius: '8px',
+                    border: '1.5px solid #86efac',
+                    fontFamily: 'monospace',
+                    fontWeight: 800,
+                    fontSize: '0.88rem',
+                    color: '#064e3b',
+                    textTransform: 'uppercase',
+                    outline: 'none'
+                  }}
+                />
+                {appliedCoupon ? (
+                  <button
+                    type="button"
+                    onClick={handleRemoveCoupon}
+                    style={{
+                      padding: '0.55rem 0.95rem',
+                      borderRadius: '8px',
+                      border: '1.5px solid #fca5a5',
+                      backgroundColor: '#fef2f2',
+                      color: '#dc2626',
+                      fontWeight: 800,
+                      fontSize: '0.8rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleApplyCoupon}
+                    style={{
+                      padding: '0.55rem 1.15rem',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: '#10b981',
+                      color: '#ffffff',
+                      fontWeight: 800,
+                      fontSize: '0.82rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Apply
+                  </button>
+                )}
+              </div>
+              {couponFeedback.text && (
+                <div style={{ marginTop: '0.45rem', fontSize: '0.78rem', fontWeight: 700, color: couponFeedback.type === 'success' ? '#047857' : '#dc2626' }}>
+                  {couponFeedback.type === 'success' ? '✅ ' : '⚠️ '}
+                  {couponFeedback.text}
+                </div>
+              )}
+            </div>
+
             {/* Pricing Strip & Quantity */}
             <div
               style={{
@@ -774,10 +919,20 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
                 <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
                   Total Price ({quantity} {quantity > 1 ? 'Units' : 'Unit'} — {currentOption.size}):
                 </div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '2px' }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '2px', flexWrap: 'wrap' }}>
                   <span style={{ fontFamily: 'var(--font-head)', fontSize: '2rem', fontWeight: 900, color: '#0a0f2e' }}>
-                    ₹{totalPrice.toLocaleString('en-IN')}
+                    ₹{finalDiscountedTotal.toLocaleString('en-IN')}
                   </span>
+                  {couponDiscount > 0 && (
+                    <>
+                      <span style={{ fontSize: '1.05rem', color: '#94a3b8', textDecoration: 'line-through', fontWeight: 700 }}>
+                        ₹{totalPrice.toLocaleString('en-IN')}
+                      </span>
+                      <span style={{ fontSize: '0.76rem', fontWeight: 800, color: '#047857', background: '#d1fae5', padding: '2px 8px', borderRadius: '6px' }}>
+                        Saved ₹{couponDiscount.toLocaleString('en-IN')} ({appliedCoupon?.code})
+                      </span>
+                    </>
+                  )}
                   <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
                     (₹{unitPrice.toLocaleString('en-IN')} / item)
                   </span>
