@@ -393,134 +393,38 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
               </h4>
             </Link>
 
-            <span
-              style={{
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                color: isOutOfStock ? '#ffffff' : (stockCount > 5 ? '#065f46' : '#991b1b'),
-                backgroundColor: isOutOfStock ? '#ef4444' : (stockCount > 5 ? '#d1fae5' : '#fee2e2'),
-                padding: '2px 7px',
-                borderRadius: '4px',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
-            >
-              {isOutOfStock ? 'Out of Stock' : `${stockCount} in stock`}
-            </span>
-          </div>
-
-          {/* Single Line Description with "Know more" in last */}
-          <div
-            style={{
-              fontSize: '0.8rem',
-              color: '#64748b',
-              lineHeight: 1.4,
-              marginBottom: '0.75rem',
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: '0.35rem',
-              overflow: 'hidden',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            <span
-              style={{
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                flex: 1
-              }}
-              title={p.desc}
-            >
-              {p.desc || 'Premium grade aerospace components and kits.'}
-            </span>
-            <Link
-              to={`/products/${p.id}`}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                color: '#0284c7',
-                fontWeight: 700,
-                fontSize: '0.78rem',
-                flexShrink: 0,
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center'
-              }}
-            >
-              Know more &rarr;
-            </Link>
           </div>
 
           {/* Price & Actions Row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '0.65rem', borderTop: '1px solid #f1f5f9' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '0.65rem', borderTop: '1px solid #f1f5f9', gap: '0.5rem' }}>
             <div className="card-price" style={{ color: '#0a0f2e', fontSize: '1.22rem', fontWeight: 900, margin: 0 }}>
               ₹{numPrice.toLocaleString('en-IN')}
             </div>
 
             <div style={{ display: 'flex', gap: '0.4rem' }}>
-              <Link
-                to={`/products/${p.id}`}
-                onClick={(e) => e.stopPropagation()}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleBuy(p);
+                }}
+                disabled={isOutOfStock}
                 style={{
-                  padding: '0.45rem 0.65rem',
+                  padding: '0.48rem 0.85rem',
                   borderRadius: '7px',
-                  border: '1.5px solid #0284c7',
-                  backgroundColor: 'rgba(2,132,199,0.06)',
-                  color: '#0284c7',
+                  border: 'none',
+                  backgroundColor: isOutOfStock ? '#cbd5e1' : '#0a0f2e',
+                  color: '#ffffff',
                   fontWeight: 700,
-                  fontSize: '0.76rem',
+                  fontSize: '0.78rem',
+                  cursor: isOutOfStock ? 'not-allowed' : 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.25rem',
-                  textDecoration: 'none',
+                  gap: '0.3rem',
                   whiteSpace: 'nowrap'
                 }}
               >
-                <Eye size={13} /> Know more
-              </Link>
-
-              {isOutOfStock ? (
-                <button
-                  type="button"
-                  disabled
-                  style={{
-                    padding: '0.45rem 0.65rem',
-                    borderRadius: '7px',
-                    border: 'none',
-                    backgroundColor: '#fee2e2',
-                    color: '#dc2626',
-                    fontWeight: 700,
-                    fontSize: '0.74rem',
-                    cursor: 'not-allowed',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  Out of Stock
-                </button>
-              ) : (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleBuy(p);
-                  }}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '7px',
-                    border: 'none',
-                    backgroundColor: '#0a0f2e',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    fontSize: '0.76rem',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  <ShoppingCart size={13} /> Add
-                </button>
-              )}
+                <ShoppingCart size={13} /> Add
+              </button>
             </div>
           </div>
         </div>

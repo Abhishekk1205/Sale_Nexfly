@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 
 export default function ImageSlider({
@@ -16,6 +16,45 @@ export default function ImageSlider({
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const touchStartRef = useRef({ x: 0, y: 0 });
+  const didSwipeRef = useRef(false);
+
+  const handleTouchStart = (e) => {
+    if (imageList.length <= 1 || !e.touches?.[0]) return;
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    didSwipeRef.current = false;
+  };
+
+  const handleTouchMove = (e) => {
+    if (imageList.length <= 1 || !e.touches?.[0]) return;
+    const dx = e.touches[0].clientX - touchStartRef.current.x;
+    const dy = e.touches[0].clientY - touchStartRef.current.y;
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
+      didSwipeRef.current = true;
+    }
+  };
+
+  const handleTouchEnd = (e) => {
+    if (imageList.length <= 1 || !e.changedTouches?.[0]) return;
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) {
+      didSwipeRef.current = true;
+      if (dx < 0) {
+        setCurrentIndex((prev) => (prev === imageList.length - 1 ? 0 : prev + 1));
+      } else {
+        setCurrentIndex((prev) => (prev === 0 ? imageList.length - 1 : prev - 1));
+      }
+    }
+  };
+
+  const handleViewportClick = (e) => {
+    if (didSwipeRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      didSwipeRef.current = false;
+    }
+  };
 
   const prevImage = (e) => {
     if (e) {
@@ -47,6 +86,10 @@ export default function ImageSlider({
     <div className={`navidron-image-slider ${className}`} style={{ width: '100%', position: 'relative' }}>
       {/* Main Image Viewport */}
       <div
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onClick={handleViewportClick}
         style={{
           position: 'relative',
           width: '100%',
@@ -55,7 +98,8 @@ export default function ImageSlider({
           overflow: 'hidden',
           backgroundColor: '#f1f5f9',
           border: '1px solid #e2e8f0',
-          boxShadow: compact ? 'none' : '0 10px 30px rgba(0,0,0,0.06)'
+          boxShadow: compact ? 'none' : '0 10px 30px rgba(0,0,0,0.06)',
+          touchAction: imageList.length > 1 ? 'pan-y' : 'auto'
         }}
       >
         <img

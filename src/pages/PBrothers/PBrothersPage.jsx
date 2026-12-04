@@ -238,19 +238,6 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                       </span>
                     </div>
 
-                    <div className="pbrothers-card-desc-row">
-                      <span className="pbrothers-card-desc">
-                        {fig.desc}
-                      </span>
-                      <Link
-                        to={`/p-brothers/${fig.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="pbrothers-card-more"
-                      >
-                        Know more &rarr;
-                      </Link>
-                    </div>
-
                     <div className="pbrothers-card-footer">
                       <div className="card-price pbrothers-card-price">
                         {formattedPrice}{' '}
@@ -318,19 +305,6 @@ export default function PBrothersPage({ onAddToCart, onOpenQuote }) {
                       <span className="pbrothers-card-scale">
                         Sizes: {availableSizes}
                       </span>
-                    </div>
-
-                    <div className="pbrothers-card-desc-row">
-                      <span className="pbrothers-card-desc">
-                        {tee.desc || tee.details}
-                      </span>
-                      <Link
-                        to={`/p-brothers/${tee.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="pbrothers-card-more"
-                      >
-                        Know more &rarr;
-                      </Link>
                     </div>
 
                     <div className="pbrothers-card-footer">

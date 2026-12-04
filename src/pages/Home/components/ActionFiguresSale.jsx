@@ -287,20 +287,6 @@ export default function ActionFiguresSale({ onOpenQuote, onAddToCart }) {
                     <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--blue)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                       {item.category || 'Featured'}
                     </span>
-                    <span
-                      style={{
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                        color: isOutOfStock ? '#ffffff' : (stockCount > 5 ? '#065f46' : '#991b1b'),
-                        backgroundColor: isOutOfStock ? '#ef4444' : (stockCount > 5 ? '#d1fae5' : '#fee2e2'),
-                        padding: '2px 7px',
-                        borderRadius: '4px',
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0
-                      }}
-                    >
-                      {isOutOfStock ? 'Out of Stock' : `${stockCount} in stock`}
-                    </span>
                   </div>
 
                   {/* Compact Product Name */}
@@ -309,7 +295,7 @@ export default function ActionFiguresSale({ onOpenQuote, onAddToCart }) {
                       fontSize: '1.05rem',
                       fontWeight: 800,
                       color: '#0a0f2e',
-                      margin: '0 0 0.45rem',
+                      margin: '0 0 0.75rem',
                       lineHeight: 1.3,
                       display: '-webkit-box',
                       WebkitLineClamp: 1,
@@ -320,38 +306,6 @@ export default function ActionFiguresSale({ onOpenQuote, onAddToCart }) {
                   >
                     {item.name}
                   </h4>
-
-                  {/* Single Line Description with "Know more" in last */}
-                  <div
-                    style={{
-                      fontSize: '0.8rem',
-                      color: '#64748b',
-                      lineHeight: 1.4,
-                      marginBottom: '0.85rem',
-                      display: 'flex',
-                      alignItems: 'baseline',
-                      gap: '0.35rem',
-                      overflow: 'hidden',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                      {item.desc || 'High precision manufactured collectible with fine-grade finish.'}
-                    </span>
-                    <span
-                      onClick={(e) => openQuickView(item, e)}
-                      style={{
-                        color: 'var(--blue)',
-                        fontWeight: 700,
-                        fontSize: '0.78rem',
-                        flexShrink: 0,
-                        textDecoration: 'none',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Know more &rarr;
-                    </span>
-                  </div>
 
                   {/* Price & Actions Row */}
                   <div
