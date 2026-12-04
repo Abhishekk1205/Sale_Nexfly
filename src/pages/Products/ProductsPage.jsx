@@ -591,8 +591,8 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
       </div>
 
       {/* Two-Column Layout (Left Categories Sidebar + Right Product Grid) */}
-      <div style={{ maxWidth: '1440px', margin: '1.5rem auto 0', padding: '0 1.5rem' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: '1.75rem', alignItems: 'start' }}>
+      <div className="catalog-page-shell">
+        <div className="catalog-sidebar-layout">
           
           {/* ════════ LEFT SIDEBAR: BROWSE CATEGORIES ════════ */}
           <aside style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -904,7 +904,7 @@ export default function ProductsPage({ onOpenQuote, onAddToCart }) {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))',
                   gap: '1.25rem'
                 }}
               >

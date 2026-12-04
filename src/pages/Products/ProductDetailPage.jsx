@@ -237,8 +237,8 @@ export default function ProductDetailPage({ onAddToCart, onOpenQuote }) {
       </div>
 
       {/* Main Product Showcase Section */}
-      <div style={{ maxWidth: '1360px', margin: '0 auto', padding: '2.5rem 1.5rem 4.5rem' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '3rem', alignItems: 'start' }}>
+      <div className="catalog-page-shell" style={{ maxWidth: '1360px', paddingBottom: '4.5rem' }}>
+        <div className="detail-2col-grid">
           
           {/* LEFT: Multi-Photo Slider Gallery */}
           <div>
@@ -584,7 +584,7 @@ export default function ProductDetailPage({ onAddToCart, onOpenQuote }) {
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="detail-action-buttons">
                 <button
                   type="button"
                   onClick={handleAddToCart}

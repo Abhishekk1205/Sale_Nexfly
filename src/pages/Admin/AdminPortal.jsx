@@ -3172,7 +3172,7 @@ export default function AdminPortal({ mode = 'main' }) {
 
                   {couponPanelOpen && (
                     <div style={{ marginTop: '0.9rem' }}>
-                      <form onSubmit={handleSaveCoupon3D} style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 1fr) minmax(130px, 0.9fr) minmax(110px, 0.8fr) minmax(160px, 1.5fr) auto', gap: '0.6rem', alignItems: 'end', marginBottom: '0.9rem' }}>
+                      <form onSubmit={handleSaveCoupon3D} className="admin-coupon-form">
                         <div>
                           <label style={{ fontSize: '0.7rem', color: '#cbd5e1', fontWeight: 700, display: 'block', marginBottom: '3px' }}>Coupon Code *</label>
                           <input

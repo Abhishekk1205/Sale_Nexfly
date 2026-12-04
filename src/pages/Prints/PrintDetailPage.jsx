@@ -56,7 +56,7 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
           });
         }
       }
-    }).catch(() => {});
+    }).catch(() => { });
     return () => { active = false; };
   }, []);
 
@@ -153,23 +153,23 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
   const sizeOptions = hasSizeChart
     ? (Array.isArray(item.sizeOptions) && item.sizeOptions.length > 0
       ? item.sizeOptions.map((opt, idx) => ({
-          size: opt.size || '20cm',
-          unit: opt.unit || (String(opt.size || '').toLowerCase().includes('inch') ? 'inch' : 'cm'),
-          price: typeof opt.price === 'number' ? opt.price : (parseInt(String(opt.price || 0).replace(/[^0-9]/g, ''), 10) || p8),
-          printTime: opt.printTime || '6h 30m',
-          dimension: opt.dimension || '',
-          weight: opt.weight || '180g',
-          tier: opt.tier || (idx === 0 ? 'Compact' : idx === 1 ? 'Most Popular' : `Option ${idx + 1}`),
-          isPopular: typeof opt.isPopular === 'boolean' ? opt.isPopular : idx === 1
-        }))
+        size: opt.size || '20cm',
+        unit: opt.unit || (String(opt.size || '').toLowerCase().includes('inch') ? 'inch' : 'cm'),
+        price: typeof opt.price === 'number' ? opt.price : (parseInt(String(opt.price || 0).replace(/[^0-9]/g, ''), 10) || p8),
+        printTime: opt.printTime || '6h 30m',
+        dimension: opt.dimension || '',
+        weight: opt.weight || '180g',
+        tier: opt.tier || (idx === 0 ? 'Compact' : idx === 1 ? 'Most Popular' : `Option ${idx + 1}`),
+        isPopular: typeof opt.isPopular === 'boolean' ? opt.isPopular : idx === 1
+      }))
       : [
-          { size: "15cm", unit: "cm", price: p6, printTime: "3h 45m", dimension: "15 × 10 × 8 cm", weight: "120g", tier: "Compact Desk", isPopular: false },
-          { size: "20cm", unit: "cm", price: p8, printTime: "6h 30m", dimension: "20 × 13 × 10 cm", weight: "240g", tier: "Most Popular", isPopular: true },
-          { size: "24cm", unit: "cm", price: p10, printTime: "11h 15m", dimension: "24 × 16 × 12 cm", weight: "420g", tier: "Grand Display", isPopular: false }
-        ])
+        { size: "15cm", unit: "cm", price: p6, printTime: "3h 45m", dimension: "15 × 10 × 8 cm", weight: "120g", tier: "Compact Desk", isPopular: false },
+        { size: "20cm", unit: "cm", price: p8, printTime: "6h 30m", dimension: "20 × 13 × 10 cm", weight: "240g", tier: "Most Popular", isPopular: true },
+        { size: "24cm", unit: "cm", price: p10, printTime: "11h 15m", dimension: "24 × 16 × 12 cm", weight: "420g", tier: "Grand Display", isPopular: false }
+      ])
     : [
-        { size: "Standard", unit: "", price: basePrice, printTime: item.printTime || "Standard", dimension: "", weight: "Standard", tier: "Standard", isPopular: false }
-      ];
+      { size: "Standard", unit: "", price: basePrice, printTime: item.printTime || "Standard", dimension: "", weight: "Standard", tier: "Standard", isPopular: false }
+    ];
 
   const safeSelectedIdx = selectedSizeIndex < sizeOptions.length ? selectedSizeIndex : 0;
   const currentOption = hasSizeChart
@@ -337,8 +337,8 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
       </div>
 
       {/* Main Product Showcase Section */}
-      <div style={{ maxWidth: '1360px', margin: '0 auto', padding: '2.5rem 1.5rem 4.5rem' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '3rem', alignItems: 'start' }}>
+      <div className="catalog-page-shell" style={{ maxWidth: '1360px', paddingBottom: '4.5rem' }}>
+        <div className="detail-2col-grid">
 
           {/* LEFT: Multi-Photo Slider Gallery */}
           <div>
@@ -842,7 +842,7 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
                       handleApplyCoupon();
                     }
                   }}
-                  placeholder="Enter coupon code (e.g. NAVI3D20)"
+                  placeholder="Enter coupon code"
                   style={{
                     flex: 1,
                     padding: '0.55rem 0.85rem',
@@ -991,7 +991,7 @@ export default function PrintDetailPage({ onAddToCart, onOpenQuote }) {
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="detail-action-buttons">
                 <button
                   type="button"
                   onClick={handleAddToCart}
